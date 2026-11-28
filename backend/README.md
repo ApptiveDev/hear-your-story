@@ -196,3 +196,16 @@ Operation failed: traceId=..., stage=STT, failureCode=OPENAI_STT_FAILED, provide
 object key·답변 원문·Throwable 전체를 로그에 출력하지 않는다. 일반적인 4xx 업무
 오류는 서버 장애 ERROR 로그로 기록하지 않는다. `UNCLASSIFIED` 등으로 남는 알 수
 없는 오류는 위치·예외 종류로 추가 조사한다. 모든 공급자 오류를 단정할 수는 없다.
+
+
+## 역할별·순차 질문 배포
+
+기존 날짜별 질문과 답변은 보존한다. `QUESTION_SEQUENCE_ENABLED` 기본값은 `false`이며,
+`true`일 때 새 Assignment만 페어링일 기준 회차로 선택한다. 상세 정책은
+[API 계약](../docs/api-contract.md#54-오늘-상태--get-today), 실행 순서는
+[질문 전환 안내](../docs/question-sequence-rollout.md)를 따른다.
+
+출시용 100개 질문은 `scripts/seed-launch-questions.sql`에서 명시적으로 등록한다.
+자동 초기화 seed와 달리 서버 재시작 시 실행하지 않는다. 같은 회차가 이미 있으면
+덮어쓰지 않고 문구가 다른 경우 트랜잭션을 취소한다. 기본 문구는 부모·공통,
+`child_text`는 자녀용이며 공통 질문에서는 `NULL`이다.
