@@ -66,7 +66,7 @@ JSON을 기록하고 프론트·백엔드 담당자가 확인한 뒤, 구현과 
    재발급 시 회전하고 로그아웃 시 폐기한다.
 4. 같은 카카오 계정으로 로그인하면 기존 User를 찾으므로 User에 연결된 Pair와 지난
    이야기를 그대로 조회할 수 있다.
-5. 카카오 ID token의 서명·발급자·앱 키·만료를 백엔드에서 검증한다. 카카오 토큰을
+5. 카카오 ID token의 서명·발급자·앱 키·만료 및 서버 발급 일회용 nonce를 백엔드에서 검증한다. 카카오 토큰을
    우리 API의 인증 토큰으로 직접 사용하지 않는다.
 
 ## 2. 공통 규칙
@@ -779,6 +779,24 @@ photoFile: family-photo.jpg
 
 ### 5.14 카카오 로그인·토큰 갱신·기록 복구 — 확정
 
+#### 로그인 확인값 발급 — `POST /auth/kakao/challenges`
+
+[API Issue #113](https://github.com/ApptiveDev/hear-your-story/issues/113)의 앱 nonce 보강이다.
+인증 없이 빈 본문으로 호출한다. 응답은 `200 OK`, `Cache-Control: no-store`다.
+
+```json
+{
+  "challengeId": "lch_random_identifier",
+  "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "expiresAt": "2026-11-29T10:05:00+09:00"
+}
+```
+
+- 서버가 256비트 난수 nonce를 발급한다. 유효기간은 발급부터 5분이며 DB에는 해시만 보관한다.
+- 앱은 각 로그인 시 새 값을 받고 카카오톡·카카오계정·계정 선택·계정 로그인 대체 경로에 동일한 nonce를 전달한다.
+- nonce를 앱 저장소·분석 도구·로그에 기록하지 않는다. 앱의 실패/취소 후 재시도는 새 확인값으로 시작한다.
+- 서버 재시작·다중 인스턴스에도 유효기간 내 사용 가능하며, DB에서 원자적으로 한 번만 소비한다. 만료 행은 주기적으로 정리한다.
+
 #### 카카오 로그인 — `POST /auth/kakao`
 
 인증 없이 호출한다. Flutter 앱이 Kakao SDK에서 받은 OpenID Connect ID token을
@@ -788,7 +806,8 @@ photoFile: family-photo.jpg
 
 ```json
 {
-  "idToken": "kakao-oidc-id-token"
+  "idToken": "kakao-oidc-id-token",
+  "challengeId": "lch_random_identifier"
 }
 ```
 
@@ -821,9 +840,14 @@ photoFile: family-photo.jpg
 }
 ```
 
-ID token의 서명·발급자·앱 키·시간 검증이 실패하면
+서버는 ID token의 서명·발급자·앱 키·시간을 먼저 검증하고, 검증된 토큰 안의 `nonce`가
+해당 challengeId로 발급한 값과 일치하는지 확인한다. 앱이 보낸 nonce끼리 비교하지 않는다.
+ID token 검증 실패 또는 nonce 누락·불일치·만료·이미 사용했거나 없는 challenge이면
 `401 KAKAO_ID_TOKEN_INVALID`를 반환한다. 로그에 ID token이나 카카오 `sub`를
-남기지 않는다.
+남기지 않는다. challengeId 누락·공백·40자 초과는 `400 VALIDATION_ERROR`다.
+확인값 없이 로그인하는 구버전 앱은 거부한다. 프론트·백엔드를 함께 배포해야 한다.
+로그인 401에 기존 서비스 토큰을 붙이거나 refresh 후 같은 요청을 자동 재전송하지 않는다.
+응답 형식, 기존 access·refresh 세션 및 가입용 토큰 정책은 유지한다.
 
 #### access token 갱신 — `POST /auth/refresh`
 
@@ -1021,3 +1045,5 @@ frontend/
 | 2026-11-22 | v0.7 | 본인 이름 변경 `PATCH /users/me`, 1~10자 검증과 갱신된 사용자 응답 계약 확정 |
 | 2026-11-27 | v0.8 | 사용자 응답(`GET`·`PATCH /users/me`, `POST /users`, `POST /auth/kakao`)에 현재 연결된 상대 이름 `partnerName`(nullable) 추가 |
 | 2026-11-29 | v0.9 | Issue #111: 페어링일 기준 순차 질문의 단계별 활성화와 오늘·지난 이야기의 역할별 question.text, 자녀 안내 음성 제한 명시 |
+
+| 2026-11-29 | v0.10 | Issue #113: 앱 카카오 로그인 challenge 발급 및 필수 challengeId, 서버 nonce 대조·만료·일회 사용 검증 추가 |

@@ -24,7 +24,8 @@ public class KakaoOidcIdTokenVerifier implements KakaoIdTokenVerifier {
 	public KakaoIdentity verify(String idToken) {
 		try {
 			Jwt jwt = jwtDecoder.decode(idToken);
-			return new KakaoIdentity(jwt.getSubject());
+			Object nonce = jwt.getClaims().get("nonce");
+			return new KakaoIdentity(jwt.getSubject(), nonce instanceof String value ? value : null);
 		} catch (JwtException | IllegalArgumentException exception) {
 			throw new ApiException(ErrorCode.KAKAO_ID_TOKEN_INVALID);
 		}

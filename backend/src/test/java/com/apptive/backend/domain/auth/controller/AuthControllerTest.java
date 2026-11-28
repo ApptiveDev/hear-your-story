@@ -23,9 +23,12 @@ import org.springframework.test.web.servlet.MvcResult;
 import com.apptive.backend.common.auth.JwtTokenProvider;
 import com.apptive.backend.common.exception.ApiException;
 import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.domain.auth.dto.LoginChallengeResponse;
+import com.apptive.backend.domain.auth.repository.LoginChallengeRepository;
 import com.apptive.backend.domain.auth.repository.RefreshTokenRepository;
 import com.apptive.backend.domain.auth.service.KakaoIdTokenVerifier;
 import com.apptive.backend.domain.auth.service.KakaoIdentity;
+import com.apptive.backend.domain.auth.service.LoginChallengeService;
 import com.apptive.backend.domain.pair.repository.FamilyPairRepository;
 import com.apptive.backend.domain.user.entity.AuthProvider;
 import com.apptive.backend.domain.user.entity.Role;
@@ -60,11 +63,19 @@ class AuthControllerTest {
 	@Autowired
 	private Clock clock;
 
+	@Autowired
+	private LoginChallengeService challenges;
+	@Autowired
+	private LoginChallengeRepository challengeRepository;
+	private LoginChallengeResponse challenge;
+
 	@MockitoBean
 	private KakaoIdTokenVerifier kakaoIdTokenVerifier;
 
 	@BeforeEach
 	void cleanDatabase() {
+		challengeRepository.deleteAll();
+		challenge = challenges.issue();
 		refreshTokenRepository.deleteAll();
 		familyPairRepository.deleteAll();
 		userRepository.deleteAll();
@@ -72,7 +83,8 @@ class AuthControllerTest {
 
 	@Test
 	void newKakaoAccountReceivesRegistrationTokenOnly() throws Exception {
-		when(kakaoIdTokenVerifier.verify("new-id-token")).thenReturn(new KakaoIdentity("new-subject"));
+		when(kakaoIdTokenVerifier.verify("new-id-token"))
+		    .thenReturn(new KakaoIdentity("new-subject", challenge.nonce()));
 
 		MvcResult result = login("new-id-token").andExpect(status().isOk())
 		    .andExpect(jsonPath("$.authStatus").value("REGISTRATION_REQUIRED"))
@@ -91,7 +103,8 @@ class AuthControllerTest {
 	void existingKakaoAccountReceivesServiceTokensAndUser() throws Exception {
 		OffsetDateTime now = OffsetDateTime.now(clock);
 		userRepository.save(new User("usr_existing", "김영희", Role.PARENT, AuthProvider.KAKAO, "existing-subject", now));
-		when(kakaoIdTokenVerifier.verify("existing-id-token")).thenReturn(new KakaoIdentity("existing-subject"));
+		when(kakaoIdTokenVerifier.verify("existing-id-token"))
+		    .thenReturn(new KakaoIdentity("existing-subject", challenge.nonce()));
 
 		MvcResult result = login("existing-id-token").andExpect(status().isOk())
 		    .andExpect(jsonPath("$.authStatus").value("AUTHENTICATED"))
@@ -110,7 +123,8 @@ class AuthControllerTest {
 	@Test
 	void refreshRotatesBothServiceTokensAndRejectsReusingOldToken() throws Exception {
 		createExistingUser("refresh-subject");
-		when(kakaoIdTokenVerifier.verify("existing-id-token")).thenReturn(new KakaoIdentity("refresh-subject"));
+		when(kakaoIdTokenVerifier.verify("existing-id-token"))
+		    .thenReturn(new KakaoIdentity("refresh-subject", challenge.nonce()));
 		String firstRefreshToken = body(login("existing-id-token").andReturn()).get("refreshToken").asText();
 
 		MvcResult refreshed = refresh(firstRefreshToken).andExpect(status().isOk())
@@ -129,7 +143,8 @@ class AuthControllerTest {
 	@Test
 	void logoutRevokesRefreshTokenAndIsIdempotent() throws Exception {
 		createExistingUser("logout-subject");
-		when(kakaoIdTokenVerifier.verify("existing-id-token")).thenReturn(new KakaoIdentity("logout-subject"));
+		when(kakaoIdTokenVerifier.verify("existing-id-token"))
+		    .thenReturn(new KakaoIdentity("logout-subject", challenge.nonce()));
 		String refreshToken = body(login("existing-id-token").andReturn()).get("refreshToken").asText();
 
 		logout(refreshToken).andExpect(status().isNoContent());
@@ -172,17 +187,99 @@ class AuthControllerTest {
 
 	@Test
 	void publicLoginIgnoresStaleAuthorizationHeader() throws Exception {
-		when(kakaoIdTokenVerifier.verify("new-id-token")).thenReturn(new KakaoIdentity("new-subject"));
+		when(kakaoIdTokenVerifier.verify("new-id-token"))
+		    .thenReturn(new KakaoIdentity("new-subject", challenge.nonce()));
 
-		mockMvc.perform(post("/api/v1/auth/kakao").header("Authorization", "Bearer stale-token")
-		    .contentType(MediaType.APPLICATION_JSON).content("""
-		        {"idToken":"new-id-token"}
-		        """)).andExpect(status().isOk()).andExpect(jsonPath("$.authStatus").value("REGISTRATION_REQUIRED"));
+		mockMvc
+		    .perform(post("/api/v1/auth/kakao").header("Authorization", "Bearer stale-token")
+		        .contentType(MediaType.APPLICATION_JSON)
+		        .content(objectMapper.writeValueAsString(new LoginBody("new-id-token", challenge.challengeId()))))
+		    .andExpect(status().isOk()).andExpect(jsonPath("$.authStatus").value("REGISTRATION_REQUIRED"));
+	}
+
+	@Test
+	void challengeIsPublicFreshAndNotCacheable() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/kakao/challenges").header("Authorization", "Bearer stale"))
+		    .andExpect(status().isOk())
+		    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+		        .string("Cache-Control", "no-store"))
+		    .andExpect(jsonPath("$.challengeId").isNotEmpty()).andExpect(jsonPath("$.nonce").isNotEmpty());
+		var another = challenges.issue();
+		org.assertj.core.api.Assertions.assertThat(another.nonce()).isNotEqualTo(challenge.nonce());
+	}
+	@Test
+	void rejectsReusedNonceAfterSuccessfulLogin() throws Exception {
+		when(kakaoIdTokenVerifier.verify("once")).thenReturn(new KakaoIdentity("once-sub", challenge.nonce()));
+		login("once").andExpect(status().isOk());
+		login("once").andExpect(status().isUnauthorized())
+		    .andExpect(jsonPath("$.errorCode").value("KAKAO_ID_TOKEN_INVALID"));
+	}
+	@Test
+	void rejectsMismatchedAndMissingNonce() throws Exception {
+		when(kakaoIdTokenVerifier.verify("mismatch")).thenReturn(new KakaoIdentity("sub", challenges.issue().nonce()));
+		login("mismatch").andExpect(status().isUnauthorized());
+		when(kakaoIdTokenVerifier.verify("missing")).thenReturn(new KakaoIdentity("sub", null));
+		login("missing").andExpect(status().isUnauthorized());
+	}
+	@Test
+	void missingChallengeCannotBypassNonceCheck() throws Exception {
+		mockMvc
+		    .perform(
+		        post("/api/v1/auth/kakao").contentType(MediaType.APPLICATION_JSON).content("{\"idToken\":\"token\"}"))
+		    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+	}
+
+	@Autowired
+	private org.springframework.jdbc.core.JdbcTemplate jdbc;
+	@Test
+	void expiredNonceIsRejectedAndCleanupRemovesIt() throws Exception {
+		jdbc.update("update login_challenges set expires_at=? where id=?", OffsetDateTime.now(clock).minusSeconds(1),
+		    challenge.challengeId());
+		when(kakaoIdTokenVerifier.verify("expired")).thenReturn(new KakaoIdentity("sub", challenge.nonce()));
+		login("expired").andExpect(status().isUnauthorized());
+		challenges.cleanExpired();
+		org.assertj.core.api.Assertions.assertThat(challengeRepository.existsById(challenge.challengeId())).isFalse();
+	}
+	@Test
+	void storesOnlyNonceHashAndRejectsUnknownChallenge() throws Exception {
+		String stored = jdbc.queryForObject("select nonce_hash from login_challenges where id=?", String.class,
+		    challenge.challengeId());
+		org.assertj.core.api.Assertions.assertThat(stored).hasSize(64).isNotEqualTo(challenge.nonce());
+		when(kakaoIdTokenVerifier.verify("unknown")).thenReturn(new KakaoIdentity("sub", challenge.nonce()));
+		mockMvc
+		    .perform(post("/api/v1/auth/kakao").contentType(MediaType.APPLICATION_JSON)
+		        .content(objectMapper.writeValueAsString(new LoginBody("unknown", "lch_unknown"))))
+		    .andExpect(status().isUnauthorized());
+	}
+	@Test
+	void concurrentConsumptionSucceedsExactlyOnce() throws Exception {
+		var executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+		var start = new java.util.concurrent.CountDownLatch(1);
+		try {
+			java.util.concurrent.Callable<Boolean> attempt = () -> {
+				start.await();
+				try {
+					challenges.consume(challenge.challengeId(), challenge.nonce());
+					return true;
+				} catch (ApiException exception) {
+					return false;
+				}
+			};
+			var first = executor.submit(attempt);
+			var second = executor.submit(attempt);
+			start.countDown();
+			org.assertj.core.api.Assertions
+			    .assertThat(java.util.List.of(first.get(10, java.util.concurrent.TimeUnit.SECONDS),
+			        second.get(10, java.util.concurrent.TimeUnit.SECONDS)))
+			    .containsExactlyInAnyOrder(true, false);
+		} finally {
+			executor.shutdownNow();
+		}
 	}
 
 	private org.springframework.test.web.servlet.ResultActions login(String idToken) throws Exception {
 		return mockMvc.perform(post("/api/v1/auth/kakao").contentType(MediaType.APPLICATION_JSON)
-		    .content(objectMapper.writeValueAsString(new LoginBody(idToken))));
+		    .content(objectMapper.writeValueAsString(new LoginBody(idToken, challenge.challengeId()))));
 	}
 
 	private org.springframework.test.web.servlet.ResultActions refresh(String refreshToken) throws Exception {
@@ -204,7 +301,7 @@ class AuthControllerTest {
 		return objectMapper.readTree(result.getResponse().getContentAsByteArray());
 	}
 
-	private record LoginBody(String idToken) {
+	private record LoginBody(String idToken, String challengeId) {
 	}
 
 	private record RefreshBody(String refreshToken) {
