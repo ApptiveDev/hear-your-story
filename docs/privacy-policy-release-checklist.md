@@ -1,6 +1,6 @@
 # 개인정보 처리방침 출시 확인
 
-확인일: 2026-11-27. 앱 본문은
+확인일: 2026-11-29. 앱 본문은
 `frontend/lib/features/account/domain/legal_documents.dart`에서 관리한다.
 이 문서는 확인 근거와 미확정 운영 사실을 기록하며, 공개 처리방침을 대신하지 않는다.
 PR #104는 아래 항목을 마칠 때까지 출시 승인용 최종본이 아니다.
@@ -24,6 +24,7 @@ PR #104는 아래 항목을 마칠 때까지 출시 승인용 최종본이 아�
   공식 DPA의 Railway Corporation / privacy@railway.com을 계정 계약과 대조.
 - [ ] Cloudflare에 해당 R2 버킷의 개인정보 보관·처리 국가와 재위탁 범위 확인.
   APAC만으로 한국·싱가포르라고 단정하거나 전 세계 국가 목록을 실제 전송 국가로 복사하지 않음.
+  아래 R2 근거 검토의 계정 설정 미확인 항목도 완료할 것. 현재 AI 답변은 운영 계정 확인을 대신하지 않음.
 - [ ] OpenAI에 해당 조직·프로젝트·사용 모델/API의 처리 국가와 적용 법인·연락처 확인.
   Data retention 화면의 API call logging과 ZDR 승인을 혼동하지 않음.
 - [x] OpenAI Data controls의 Sharing 세 항목 모두 Disabled임을 사용자 제공 화면으로 확인.
@@ -60,6 +61,48 @@ PR #104는 아래 항목을 마칠 때까지 출시 승인용 최종본이 아�
 - [OpenAI 지역 제한](https://developers.openai.com/api/docs/guides/data-residency), [재수탁자 목록](https://openai.com/policies/sub-processor-list/): 목록 전체가 해당 프로젝트의 실제 처리 국가라는 의미는 아님.
 
 공식 정책 확인과 코드 검증은 스토어 승인 또는 법적 적합성의 확정 판정을 대신하지 않는다.
+
+## R2 근거 검토 — 2026-11-29
+
+앱 본문에는 확인 가능한 수탁 목적·항목·전송 시점/암호화·APAC 표시의 한계·서비스 이용 중 보관과
+본인 삭제 요청·비동기 재시도·삭제 후 복구 불가 및 업체 내부 사본과의 구분만 반영했다.
+계정 ID·키·객체·녹음은 조회하거나 수집하지 않았다.
+
+### 확인 근거
+
+- 사용자 제공 Settings → General 화면: Location은 APAC. Jurisdiction 항목은 보이지 않음.
+  **화면의 항목 부재만으로 API 값 default를 확정하지 않는다.**
+- R2 공식 [Data location](https://developers.cloudflare.com/r2/reference/data-location/)과
+  [Snowflake 연동 문서](https://developers.cloudflare.com/r2/reference/partners/snowflake-regions/):
+  관리 화면의 지역 표시는 국가 보장의 근거가 아니며 위치 힌트와 관할 제한은 구분해야 함.
+- 공식 [Data security](https://developers.cloudflare.com/r2/reference/data-security/):
+  객체·메타데이터 저장 시 암호화와 전송 TLS. 앱 서버는 S3 HTTPS endpoint로 음성을 전송함.
+- 공식 [How R2 works](https://developers.cloudflare.com/r2/how-r2-works/):
+  요청 게이트웨이·메타데이터·저장 인프라가 구분됨. 실제 국가 목록을 제공하지 않음.
+- 공식 [Delete objects](https://developers.cloudflare.com/r2/objects/delete-objects/):
+  객체 삭제는 되돌릴 수 없음. 업체 내부 모든 사본의 즉시 삭제 기한을 뜻하지는 않음.
+- 공식 [Data Access Logs](https://developers.cloudflare.com/r2/buckets/data-access-logs/):
+  해당 기능의 보관 기간은 7일. **이 계정에서 활성화됐다는 확인은 없으므로 앱에 적용 사실로 적지 않음.**
+
+### 출시 전에 실제로 확인할 사항
+
+- [ ] 운영 서버의 `R2_BUCKET_NAME`과 화면에서 확인한 버킷이 같은지 대조.
+  현재 화면은 개발용 이름의 버킷이며, 운영용 버킷 설정까지 확인됐다고 추정하지 않음.
+- [ ] Data Access Logs의 Enabled/Disabled 확인. 사용하면 수집 항목·목적·7일 보관과
+  실제 처리 범위를 방침에 반영. 다른 제품의 Audit Logs·Logpull 기간을 대입하지 않음.
+- [ ] 실제 lifecycle·lock·local uploads 설정을 운영자가 확인.
+  과거 답변은 API 403 실패였는데 후속 AI 답변에 default·lifecycle·lock·local uploads의
+  ‘계정 직접 조회’가 등장함. 성공한 API 원문이나 화면 근거가 없어 아직 설정 확정으로 처리하지 않음.
+  미완료 업로드 중단 7일과 완성된 음성 파일의 보관·만료 기간을 구분할 것.
+- [ ] Cloudflare 계약 수신 법인·개인정보 연락처와 실제 저장·처리·재위탁 국가 범위 확인.
+  `Cloudflare, Inc.`나 ‘국외에만 저장’·‘전 세계 로그 저장’을 해당 계정 사실로 단정하지 않음.
+- [ ] 업체 내부 사본·운영 기록의 보관·파기 조건 및 실제 대응 가능한 삭제 완료 목표 확정.
+  공개 문서나 AI 요약에 없다는 이유로 사본 없음·즉시 완전 삭제를 약속하지 않음.
+
+AI 답변의 ‘R2 관할 제한은 모두 별도 유료 기능’이라는 문구는 일반 R2 관할과
+Data Localization Suite를 혼동할 가능성이 있어 반영하지 않았다. DPA·SCC의 존재만으로
+한국의 국외 이전 고지 요건이 충족된다고 판단하지 않는다.
+위 항목이 남아 있으므로 PR #104는 Draft를 유지한다. 남은 정보를 본문에 빈칸·조건부 문구로 공개하지 않는다.
 
 ## OpenAI 사람 담당자 확인 경로
 
