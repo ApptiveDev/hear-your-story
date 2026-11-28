@@ -209,3 +209,16 @@ object key·답변 원문·Throwable 전체를 로그에 출력하지 않는다.
 자동 초기화 seed와 달리 서버 재시작 시 실행하지 않는다. 같은 회차가 이미 있으면
 덮어쓰지 않고 문구가 다른 경우 트랜잭션을 취소한다. 기본 문구는 부모·공통,
 `child_text`는 자녀용이며 공통 질문에서는 `NULL`이다.
+
+
+## 앱 카카오 로그인 nonce
+
+`POST /api/v1/auth/kakao/challenges` → 앱 Kakao SDK에 nonce 전달 →
+`POST /api/v1/auth/kakao`의 idToken + challengeId 전송 순서다.
+Flyway V8은 nonce 해시와 5분 만료 시간을 보관하는 `login_challenges` 테이블을 추가한다.
+별도 Redis·비밀키·새 환경변수는 필요하지 않다. nonce와 ID token은 로그에 남기지 않는다.
+서명 검증 완료 후 DB 조건부 삭제가 1건인 요청만 성공하므로 다중 서버에서도 재사용을 차단한다.
+만료 데이터는 매분 정리한다. 운영 공개 API의 트래픽 제한은 별도 게이트웨이 운영 항목이다.
+
+구버전 앱의 challenge 없는 로그인은 실패하므로 아래 안내 순서로 동시 배포해야 한다.
+[로그인 보안 보강 배포 안내](../docs/mobile-login-nonce-rollout.md)

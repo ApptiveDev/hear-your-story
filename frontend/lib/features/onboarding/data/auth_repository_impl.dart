@@ -7,6 +7,7 @@ import '../domain/auth_repository.dart';
 import '../domain/login_result.dart';
 import 'auth_data_source.dart';
 import 'kakao_login_response.dart';
+import 'kakao_login_challenge.dart';
 import 'kakao_sign_in.dart';
 import 'sign_up_response.dart';
 import 'user_storage.dart';
@@ -71,10 +72,20 @@ class AuthRepositoryImpl implements AuthRepository {
     bool chooseAccount = false,
     void Function()? onVerified,
   }) async {
-    final idToken = await _kakaoSignIn.signIn(chooseAccount: chooseAccount);
+    _registrationToken = null;
+    final challenge = KakaoLoginChallenge.fromJson(
+      await _dataSource.issueKakaoChallenge(),
+    );
+    final idToken = await _kakaoSignIn.signIn(
+      nonce: challenge.nonce,
+      chooseAccount: chooseAccount,
+    );
     onVerified?.call();
     final response = KakaoLoginResponse.fromJson(
-      await _dataSource.loginWithKakao(idToken: idToken),
+      await _dataSource.loginWithKakao(
+        idToken: idToken,
+        challengeId: challenge.challengeId,
+      ),
     );
 
     final user = response.user;

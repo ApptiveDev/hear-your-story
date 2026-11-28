@@ -23,10 +23,12 @@ public class AuthService {
 	private final AccountDeletionGuard accountDeletionGuard;
 	private final JwtTokenProvider jwtTokenProvider;
 	private final SessionService sessionService;
+	private final LoginChallengeService loginChallengeService;
 
 	@Transactional
-	public KakaoLoginResponse loginWithKakao(String idToken) {
+	public KakaoLoginResponse loginWithKakao(String idToken, String challengeId) {
 		KakaoIdentity identity = kakaoIdTokenVerifier.verify(idToken);
+		loginChallengeService.consume(challengeId, identity.nonce());
 		accountDeletionGuard.requireNotProcessing(AuthProvider.KAKAO, identity.subject());
 		User user = userRepository.findByAuthProviderAndAuthSubject(AuthProvider.KAKAO, identity.subject())
 		    .orElse(null);
