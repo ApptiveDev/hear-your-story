@@ -9,5 +9,7 @@ import com.apptive.backend.domain.question.entity.Question;
 
 public interface QuestionRepository extends JpaRepository<Question, String> {
 
+	Optional<Question> findByDayNumberAndActiveTrue(int dayNumber);
+
 	Optional<Question> findByScheduledDateAndActiveTrue(LocalDate scheduledDate);
 }

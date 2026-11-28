@@ -1,0 +1,18 @@
+{
+  "assignment": {
+    "id": "asg_01J8M90G3M9BT7PRD6X4CN9C0E",
+    "assignedDate": "2026-09-24",
+    "question": {
+      "id": "qst_launch_005",
+      "text": "요즘 친구들과 자주 하는 놀이가 있나요?",
+      "category": "CHILDHOOD",
+      "audioUrl": null
+    }
+  },
+  "viewerRole": "CHILD",
+  "parentSubmissionStatus": "NOT_SUBMITTED",
+  "childSubmissionStatus": "NOT_SUBMITTED",
+  "revealStatus": "WAITING_FOR_BOTH",
+  "canViewPartnerAnswer": false,
+  "myAnswer": null
+}
