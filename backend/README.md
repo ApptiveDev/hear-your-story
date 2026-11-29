@@ -49,6 +49,7 @@ Spring Boot는 `.env`를 자동으로 읽지 않는다. IntelliJ로 실행한다
 | `R2_ACCOUNT_ID` | Cloudflare 계정 ID |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 S3 호환 자격증명 |
 | `R2_BUCKET_NAME` | 비공개 원본 음성 bucket |
+| `R2_JURISDICTION` | 버킷 생성 시 선택한 관할: `default`(기본), `us`, `eu`, `fedramp` |
 | `STORAGE_TYPE` | `local`(기본) 또는 `r2` |
 | `AUDIO_PROCESSING_MODE` | `mock`(기본) 또는 `openai` |
 | `PROCESSING_RECOVERY_*` | 중단된 STT/TTS 작업의 복구 활성화·지연·주기·배치 크기 |
@@ -80,11 +81,36 @@ R2_ACCOUNT_ID=...
 R2_ACCESS_KEY_ID=...
 R2_SECRET_ACCESS_KEY=...
 R2_BUCKET_NAME=...
+R2_JURISDICTION=default
 ```
 
 R2 bucket은 비공개로 유지한다. 앱에는 원본 object key 대신 15분 동안 유효한
 GET Signed URL만 반환한다. 실제 모드에서도 업로드 API와 폴링 상태 계약은 Mock과
 동일하다.
+
+### 미국 관할 운영 R2 버킷 연결
+
+1. Cloudflare R2에서 새 버킷을 만들 때 **Specify jurisdiction → United States**를 선택한다.
+   Location Hint의 북미 선택과는 다르며 기존 버킷의 관할은 변경할 수 없다.
+2. 새 버킷에 한정된 Object Read & Write 자격증명을 생성한다. 키는 저장소·채팅에 공개하지 않는다.
+3. 이 설정을 지원하는 백엔드 배포에 맞춰 Railway **운영 백엔드 서비스**에
+   `R2_JURISDICTION=us`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`를 함께 설정한다.
+   `R2_ACCOUNT_ID`는 같은 Cloudflare 계정이면 유지한다. 스테이징 설정은 별도로 유지한다.
+4. 재배포 후 운영 앱으로 녹음 저장·재생, 자녀 답변 음성 재생, 본인 답변 삭제 또는 테스트 계정 탈퇴를 확인한다.
+   DB 전체 초기화나 질문 삭제는 필요하지 않다.
+
+`us`를 선택하면 업로드·읽기·삭제 클라이언트와 재생 URL 서명기가 모두
+`https://<ACCOUNT_ID>.us.r2.cloudflarestorage.com`을 사용한다. AWS SDK의 region은 `auto`로 유지한다.
+설정이 없으면 기존 기본 주소를 사용하며, 지원하지 않는 관할 값은 시작 시 검증 오류로 거절한다.
+
+버킷·관할 설정 변경은 기존 파일을 자동으로 옮기지 않는다. DB가 파일의 object key만 보관하므로
+기존 운영 파일이 있다면 전환 전에 같은 object key로 이전하고, 삭제 대기 작업과 이전 버킷에 남는 사본도
+확인·정리해야 한다. 기존 파일이 참조되는 동안 이전 버킷을 삭제하지 않는다.
+비공개 설정을 유지하며 `r2.dev`·공개 도메인을 활성화하지 않는다.
+
+객체 저장 관할과 요청 처리·로그 전체의 위치는 구분한다.
+공식 [R2 데이터 위치](https://developers.cloudflare.com/r2/reference/data-location/)와
+[인증 안내](https://developers.cloudflare.com/r2/api/tokens/)를 참고한다.
 
 ## 테스트
 

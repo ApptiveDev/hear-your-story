@@ -40,6 +40,7 @@ public class R2StorageConfig {
 	}
 
 	private URI endpoint(R2Properties properties) {
-		return URI.create("https://" + properties.accountId() + ".r2.cloudflarestorage.com");
+		String jurisdictionSuffix = "default".equals(properties.jurisdiction()) ? "" : "." + properties.jurisdiction();
+		return URI.create("https://" + properties.accountId() + jurisdictionSuffix + ".r2.cloudflarestorage.com");
 	}
 }
