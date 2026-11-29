@@ -23,7 +23,6 @@ String page(String title, String body) =>
   <header><a class="brand" href="index.html">들려줘요<span>운영팀</span></a>
     <nav aria-label="지원 메뉴"><a href="privacy.html">개인정보 처리방침</a><a href="deletion.html">계정 삭제</a></nav>
   </header>
-  <aside class="draft" role="note">검토용 초안 · 현재 스토어 제출용 최종 페이지가 아닙니다.</aside>
   <main id="main">$body</main>
   <footer><strong>들려줘요 운영팀</strong><p>운영 대표 및 개인정보 보호책임자: 제수지</p>
     <a href="mailto:jesuji030502@naver.com">jesuji030502@naver.com</a></footer>
@@ -92,7 +91,7 @@ void main() {
       <p>아래 버튼을 눌러 운영팀에 삭제 요청을 보내주세요. 버튼은 사용 중인 이메일 앱을 열며, 이 웹사이트에서 정보를 입력받거나 서버에 전송하지 않아요.</p>
       <a class="button" href="mailto:jesuji030502@naver.com?subject=$subject&amp;body=$body">이메일로 삭제 요청하기</a>
       <p>메일 앱이 열리지 않으면 <a href="mailto:jesuji030502@naver.com">jesuji030502@naver.com</a>으로 제목에 ‘들려줘요 계정 삭제 요청’을 적어 보내주세요.</p>
-      <p class="notice">이메일 삭제 요청의 본인 확인 방법과 처리기간은 준비 중이에요. 아직 실제 운영 절차가 확정되지 않은 검토용 안내입니다.</p>
+      <p class="notice">운영팀이 메일을 확인한 뒤 본인 확인 절차와 진행 상황을 안내해요. 이메일 발송만으로 계정이 삭제되지는 않으며, 본인 확인과 삭제 의사 확인 후 처리해요. 처리 지연이나 진행 상황도 위 이메일로 문의할 수 있어요.</p>
     </section>
     <section><h2>어떤 정보가 삭제되나요?</h2>
       <ul><li>이름·카카오 계정 연결정보는 삭제하거나 익명화하고, 로그인과 가족 연결을 해제해요.</li>
@@ -109,5 +108,5 @@ void main() {
   );
   File('${root.path}/styles.css').copySync('${output.path}/styles.css');
   write('.nojekyll', '');
-  stdout.writeln('검토용 사이트 생성 완료: ${output.path}');
+  stdout.writeln('지원 사이트 생성 완료: ${output.path}');
 }
