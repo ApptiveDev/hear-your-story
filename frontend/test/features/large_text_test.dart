@@ -37,6 +37,7 @@ import 'pairing/fake_pairing_data_source.dart';
 import 'parent_answer/fake_parent_answer_repository.dart';
 import 'stories/fake_stories_repository.dart';
 import 'today/today_fixtures.dart';
+import '../helpers/login_checks.dart';
 
 /// 부모님 휴대폰처럼 글씨를 키워도 A 화면(가입·페어링·홈)이 넘치지 않는지 본다.
 /// 넘치면 Flutter가 overflow 오류를 내서 테스트가 실패한다.
@@ -149,6 +150,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        // 글씨가 크면 체크·로그인 버튼이 아래로 밀리지만 스크롤로 닿아야 한다
+        await tester.ensureVisible(find.text('카카오 로그인'));
+        await tester.pumpAndSettle();
+        await checkLoginRequirements(tester);
+        expect(loginChecks(tester), [true, true, true]);
         await tester.tap(find.text('카카오 로그인'));
         await tester.pumpAndSettle();
         expect(find.text('누구로 시작할까요?'), findsOneWidget);

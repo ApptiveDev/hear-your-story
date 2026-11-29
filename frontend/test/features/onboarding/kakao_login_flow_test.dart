@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -18,6 +17,7 @@ import 'package:life_record/features/onboarding/presentation/onboarding_page.dar
 import 'package:life_record/features/pairing/data/pairing_providers.dart';
 import 'package:life_record/features/today/data/today_providers.dart';
 
+import '../../helpers/login_checks.dart';
 import '../../helpers/phone_size.dart';
 import '../pairing/fake_pairing_data_source.dart';
 import '../today/today_fixtures.dart';
@@ -62,27 +62,9 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 Future<void> _tapLogin(WidgetTester tester) async {
+  await checkLoginRequirements(tester);
   await tester.tap(find.text('카카오 로그인'));
   await _settle(tester);
-}
-
-/// 안내 문구 속 링크를 누른다. 테스트 글꼴은 낱말 이음표(U+2060)의 글자 위치를
-/// 실제 글꼴과 다르게 계산해서 좌표로 누르지 않고 링크 동작을 직접 부른다.
-/// (실제 글꼴 Pretendard에서 좌표로 누르는 것은 따로 확인했다)
-void _tapLink(WidgetTester tester, String link) {
-  TapGestureRecognizer? found;
-  for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
-    rich.text.visitChildren((span) {
-      if (span is TextSpan &&
-          span.text == keepWords(link) &&
-          span.recognizer is TapGestureRecognizer) {
-        found = span.recognizer! as TapGestureRecognizer;
-      }
-      return found == null;
-    });
-  }
-  expect(found, isNotNull, reason: '$link 링크가 없다');
-  found!.onTap!();
 }
 
 Map<String, String> _signedIn({String role = 'CHILD'}) => {
@@ -105,16 +87,66 @@ void main() {
     expect(find.text('누구로 시작할까요?'), findsNothing);
   });
 
-  testWidgets('로그인 화면에서 약관 이름을 누르면 전문을 열고 돌아올 수 있다', (tester) async {
+  testWidgets('만 14세 이상을 체크하기 전에는 카카오 로그인을 시작하지 않는다', (tester) async {
+    final auth = FakeAuthDataSource()..kakao = kakaoLoginJson(role: 'CHILD');
+    final kakao = FakeKakao();
+    await _pumpApp(tester, auth: auth, kakao: kakao);
+
+    expect(loginChecks(tester), [false, false, false]); // 기본 미체크
+    await tester.tap(find.text('카카오 로그인'));
+    await _settle(tester);
+
+    expect(auth.challengeCalls, 0);
+    expect(kakao.signInCalls, 0);
+    expect(find.text('만 14세 이상인지 확인해 주세요.'), findsOneWidget);
+    expect(find.text(keepWords('만 14세 미만은 가입할 수 없어요.')), findsOneWidget);
+
+    // 체크를 풀면 다시 막는다
+    await tester.tap(find.text('만 14세 이상입니다'));
+    await tester.pump();
+    await tester.tap(find.text('만 14세 이상입니다'));
+    await tester.pump();
+    expect(loginChecks(tester).first, isFalse);
+    await tester.tap(find.text('카카오 로그인'));
+    await _settle(tester);
+    expect(kakao.signInCalls, 0);
+
+    await _tapLogin(tester);
+    expect(kakao.signInCalls, 1);
+    expect(find.text(_question), findsOneWidget);
+  });
+
+  for (final skipped in loginCheckLabels.skip(1)) {
+    testWidgets('$skipped 체크 전에는 카카오 로그인을 시작하지 않는다', (tester) async {
+      final auth = FakeAuthDataSource()..kakao = kakaoLoginJson(role: 'CHILD');
+      final kakao = FakeKakao();
+      await _pumpApp(tester, auth: auth, kakao: kakao);
+
+      for (final label in loginCheckLabels.where((l) => l != skipped)) {
+        await tester.tap(find.text(label));
+        await tester.pump();
+      }
+      await tester.tap(find.text('카카오 로그인'));
+      await _settle(tester);
+
+      expect(auth.challengeCalls, 0);
+      expect(kakao.signInCalls, 0);
+      expect(find.text('필수 항목에 모두 동의해 주세요.'), findsOneWidget);
+      // 연령 확인과 동의는 따로 받는다
+      expect(find.text('만 14세 이상인지 확인해 주세요.'), findsNothing);
+    });
+  }
+
+  testWidgets('로그인 화면에서 약관 보기를 누르면 전문을 열고 돌아올 수 있다', (tester) async {
     await _pumpApp(tester, auth: FakeAuthDataSource());
     expect(find.text('들려줘요'), findsOneWidget);
     expect(find.text(keepWords('하루 한 질문으로 이어지는\n우리 가족 이야기')), findsOneWidget);
 
     for (final (link, title) in [
-      ('이용약관', '이용약관'),
-      ('개인정보 처리방침', '개인정보 처리방침'),
+      ('이용약관 보기', '이용약관'),
+      ('개인정보 처리방침 보기', '개인정보 처리방침'),
     ]) {
-      _tapLink(tester, link);
+      await tester.tap(find.bySemanticsLabel(link));
       await tester.pumpAndSettle();
       expect(find.text(title), findsOneWidget);
       expect(find.text('카카오 로그인'), findsNothing);
@@ -145,28 +177,34 @@ void main() {
     expect(find.text('초대 코드가 만들어졌어요'), findsOneWidget);
   });
 
-  testWidgets('처음이면 역할·이름을 받아 가입을 마친다', (tester) async {
-    final auth = FakeAuthDataSource()
-      ..kakao = kakaoLoginJson(status: 'REGISTRATION_REQUIRED');
+  for (final (label, role, name) in [
+    ('자녀', 'CHILD', '김민지'),
+    ('부모', 'PARENT', '김영희'),
+  ]) {
+    testWidgets('처음이면 $label도 연령 확인 후 역할·이름을 받아 가입을 마친다', (tester) async {
+      final auth = FakeAuthDataSource()
+        ..kakao = kakaoLoginJson(status: 'REGISTRATION_REQUIRED');
 
-    await _pumpApp(tester, auth: auth);
-    await _tapLogin(tester);
-    expect(find.text('누구로 시작할까요?'), findsOneWidget);
+      await _pumpApp(tester, auth: auth);
+      await _tapLogin(tester);
+      expect(find.text('누구로 시작할까요?'), findsOneWidget);
 
-    await tester.tap(find.text('자녀'));
-    await tester.pump();
-    await tester.tap(find.text('다음'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '김민지');
-    await tester.pump(); // 이름이 들어가야 시작하기가 켜진다
-    await tester.tap(find.text('시작하기'));
-    await _settle(tester);
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), name);
+      await tester.pump(); // 이름이 들어가야 시작하기가 켜진다
+      await tester.tap(find.text('시작하기'));
+      await _settle(tester);
 
-    expect(auth.requests.single['role'], 'CHILD');
-    expect(auth.requests.single['registrationToken'], 'registration-token');
-    expect(find.text('초대 코드가 만들어졌어요'), findsOneWidget);
-    expect(await _storage.read(key: 'refresh_token'), 'refresh_for_김민지');
-  });
+      expect(auth.requests.single['role'], role);
+      expect(auth.requests.single['registrationToken'], 'registration-token');
+      // 화면에서 체크한 값이 가입 요청에 실린다
+      expect(auth.requests.single['age14OrOlderConfirmed'], isTrue);
+      expect(await _storage.read(key: 'refresh_token'), 'refresh_for_$name');
+    });
+  }
 
   testWidgets('로그인만 하고 가입을 마치지 않은 채 다시 켜면 카카오 로그인부터 한다', (tester) async {
     await _pumpApp(tester, auth: FakeAuthDataSource());
@@ -213,7 +251,10 @@ void main() {
       auth
         ..kakaoError = null
         ..kakao = kakaoLoginJson(role: 'CHILD');
-      await _tapLogin(tester);
+      // 같은 사람이 다시 시도하므로 체크는 유지된다
+      expect(loginChecks(tester), [true, true, true]);
+      await tester.tap(find.text('카카오 로그인'));
+      await _settle(tester);
       expect(find.text(_question), findsOneWidget);
     });
   }
@@ -262,6 +303,8 @@ void main() {
     await _settle(tester);
 
     expect(find.text('카카오 로그인'), findsOneWidget);
+    // 다음 사람이 쓸 수 있으므로 연령 확인을 다시 받는다
+    expect(loginChecks(tester), [false, false, false]);
   });
 
   testWidgets('로그인이 만료되면 다시 로그인하라고 안내한다', (tester) async {
@@ -294,6 +337,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('카카오 로그인'), findsOneWidget);
+    expect(loginChecks(tester), [false, false, false]);
     expect(await _storage.read(key: 'refresh_token'), isNull);
   });
 
@@ -306,6 +350,7 @@ void main() {
       ..kakaoGate = serverGate.future;
 
     await _pumpApp(tester, auth: auth, kakao: kakao);
+    await checkLoginRequirements(tester);
     await tester.tap(find.text('카카오 로그인'));
     await tester.pump();
     expect(find.text('카카오에서 확인하고 있어요'), findsOneWidget);

@@ -1,9 +1,21 @@
 import 'app_user.dart';
 import 'login_result.dart';
 
+/// 만 14세 이상 확인을 받지 못해 가입을 진행할 수 없다.
+class AgeConfirmationRequired implements Exception {
+  const AgeConfirmationRequired();
+}
+
 abstract class AuthRepository {
   /// 카카오 로그인에서 받은 가입용 token으로 가입하고 서비스 token과 사용자를 저장한다.
-  Future<AppUser> signUp({required String name, required UserRole role});
+  ///
+  /// [age14OrOlderConfirmed]는 사용자가 직접 체크한 만 14세 이상 확인이다. false면
+  /// 요청을 보내지 않고 [AgeConfirmationRequired]를 던진다.
+  Future<AppUser> signUp({
+    required String name,
+    required UserRole role,
+    required bool age14OrOlderConfirmed,
+  });
 
   /// 서버에서 사용자(역할·페어링 상태)를 다시 받아 기기에 저장한다.
   ///

@@ -49,4 +49,23 @@ void main() {
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 401)),
     );
   });
+
+  for (final role in ['PARENT', 'CHILD']) {
+    test('Mock POST /users는 $role도 만 14세 이상 확인이 없으면 400으로 거절한다', () async {
+      await expectLater(
+        MockAuthDataSource(UserStorage(secure)).signUp(
+          name: '김민지',
+          role: role,
+          registrationToken: 'registration-token',
+          age14OrOlderConfirmed: false,
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'status', 400)
+              .having((e) => e.errorCode, 'errorCode', 'VALIDATION_ERROR')
+              .having((e) => e.invalidFields, 'fields', [ageConfirmedField]),
+        ),
+      );
+    });
+  }
 }

@@ -13,6 +13,7 @@ abstract class AuthDataSource {
     required String name,
     required String role,
     required String registrationToken,
+    required bool age14OrOlderConfirmed,
   });
 
   /// 로그인한 사용자를 서버에서 다시 받는다.
@@ -28,6 +29,15 @@ abstract class AuthDataSource {
 
   Future<void> logout({required String refreshToken});
 }
+
+/// 만 14세 이상 확인 없이 가입하면 서버가 주는 오류 (계약 5.1).
+ApiException ageNotConfirmedError() => ApiException(
+  statusCode: 400,
+  errorCode: 'VALIDATION_ERROR',
+  invalidFields: const [ageConfirmedField],
+);
+
+const ageConfirmedField = 'age14OrOlderConfirmed';
 
 class MockAuthDataSource implements AuthDataSource {
   /// 카카오 로그인 결과를 바꿀 때: --dart-define=MOCK_KAKAO=RESTORED
@@ -54,8 +64,11 @@ class MockAuthDataSource implements AuthDataSource {
     required String name,
     required String role,
     required String registrationToken,
+    required bool age14OrOlderConfirmed,
   }) async {
     await Future.delayed(const Duration(milliseconds: 500)); // 로딩 확인용
+    // 서버처럼 만 14세 이상 확인이 없으면 가입을 거절한다 (계약 5.1)
+    if (!age14OrOlderConfirmed) throw ageNotConfirmedError();
     final file = role == 'PARENT' ? 'user_parent' : 'user_child';
     final raw = await rootBundle.loadString('assets/mocks/$file.json');
     final json = jsonDecode(raw) as Map<String, dynamic>;
@@ -131,6 +144,7 @@ class ApiAuthDataSource implements AuthDataSource {
     required String name,
     required String role,
     required String registrationToken,
+    required bool age14OrOlderConfirmed,
   }) async {
     try {
       final res = await _dio.post(
@@ -139,6 +153,7 @@ class ApiAuthDataSource implements AuthDataSource {
           'name': name,
           'role': role,
           'registrationToken': registrationToken,
+          'age14OrOlderConfirmed': age14OrOlderConfirmed,
         },
       );
       return res.data as Map<String, dynamic>;
