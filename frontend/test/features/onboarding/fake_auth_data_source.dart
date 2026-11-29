@@ -12,7 +12,7 @@ class FakeAuthDataSource implements AuthDataSource {
 
   final String pairingStatus;
   final Object? error;
-  final requests = <Map<String, String>>[];
+  final requests = <Map<String, Object>>[];
 
   /// `GET /users/me` 응답. [meError]가 있으면 그것을 던진다.
   Map<String, dynamic>? me;
@@ -27,6 +27,22 @@ class FakeAuthDataSource implements AuthDataSource {
   Object? kakaoError;
   final kakaoRequests = <Map<String, String>>[];
   final logoutRequests = <String>[];
+  int challengeCalls = 0;
+  Object? challengeError;
+  @override
+  Future<Map<String, dynamic>> issueKakaoChallenge() async {
+    challengeCalls++;
+    if (challengeError != null) throw challengeError!;
+    return {
+      'challengeId': 'lch_test_$challengeCalls',
+      'nonce': List.filled(43, 'a').join(),
+      'expiresAt': DateTime.now()
+          .toUtc()
+          .add(const Duration(minutes: 5))
+          .toIso8601String(),
+    };
+  }
+
   Object? logoutError;
 
   /// 넣으면 `POST /auth/kakao`가 이것이 끝날 때까지 응답하지 않는다.
@@ -40,12 +56,16 @@ class FakeAuthDataSource implements AuthDataSource {
     required String name,
     required String role,
     required String registrationToken,
+    required bool age14OrOlderConfirmed,
   }) async {
     requests.add({
       'name': name,
       'role': role,
       'registrationToken': registrationToken,
+      'age14OrOlderConfirmed': age14OrOlderConfirmed,
     });
+    // 서버처럼 만 14세 이상 확인이 없으면 거절한다 (계약 5.1)
+    if (!age14OrOlderConfirmed) throw ageNotConfirmedError();
     final e = error;
     if (e != null) throw e;
     return {
@@ -73,8 +93,11 @@ class FakeAuthDataSource implements AuthDataSource {
   }
 
   @override
-  Future<Map<String, dynamic>> loginWithKakao({required String idToken}) async {
-    kakaoRequests.add({'idToken': idToken});
+  Future<Map<String, dynamic>> loginWithKakao({
+    required String idToken,
+    required String challengeId,
+  }) async {
+    kakaoRequests.add({'idToken': idToken, 'challengeId': challengeId});
     await kakaoGate;
     final e = kakaoError;
     if (e != null) throw e;
@@ -121,6 +144,7 @@ class FakeKakao implements KakaoSignIn {
 
   Object? error;
   var signInCalls = 0;
+  final nonces = <String>[];
   var signOutCalls = 0;
 
   /// signIn마다 계정을 고르게 했는지
@@ -130,8 +154,12 @@ class FakeKakao implements KakaoSignIn {
   Future<void>? gate;
 
   @override
-  Future<String> signIn({bool chooseAccount = false}) async {
+  Future<String> signIn({
+    required String nonce,
+    bool chooseAccount = false,
+  }) async {
     signInCalls++;
+    nonces.add(nonce);
     this.chooseAccount.add(chooseAccount);
     await gate;
     final e = error;

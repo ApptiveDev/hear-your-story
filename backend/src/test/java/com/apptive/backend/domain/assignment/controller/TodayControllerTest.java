@@ -96,6 +96,21 @@ class TodayControllerTest {
 	}
 
 	@Test
+	void returnsRoleSpecificTextForSameAssignment() throws Exception {
+		Question question = questionRepository.findByScheduledDateAndActiveTrue(LocalDate.now(clock)).orElseThrow();
+		question.updateFromSeed(LocalDate.now(clock), "오늘의 테스트 질문은 무엇인가요?", "TEST", "https://example.com/question.mp3",
+		    true);
+		question.updateChildText("요즘 친구들과 자주 하는 놀이가 있나요?");
+		mockMvc.perform(get("/api/v1/today").header("Authorization", bearer(child))).andExpect(status().isOk())
+		    .andExpect(jsonPath("$.assignment.question.text").value("요즘 친구들과 자주 하는 놀이가 있나요?"))
+		    .andExpect(jsonPath("$.assignment.question.audioUrl").value((Object) null));
+		mockMvc.perform(get("/api/v1/today").header("Authorization", bearer(parent))).andExpect(status().isOk())
+		    .andExpect(jsonPath("$.assignment.question.text").value("오늘의 테스트 질문은 무엇인가요?"))
+		    .andExpect(jsonPath("$.assignment.question.audioUrl").value("https://example.com/question.mp3"));
+		org.assertj.core.api.Assertions.assertThat(assignmentRepository.count()).isEqualTo(1);
+	}
+
+	@Test
 	void bothAnswersAreRevealedToParentAndChild() throws Exception {
 		mockMvc.perform(get("/api/v1/today").header("Authorization", bearer(child))).andExpect(status().isOk());
 		Assignment assignment = assignmentRepository.findAll().get(0);

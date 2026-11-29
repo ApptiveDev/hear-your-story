@@ -7,6 +7,7 @@ import '../domain/auth_repository.dart';
 import '../domain/login_result.dart';
 import 'auth_data_source.dart';
 import 'kakao_login_response.dart';
+import 'kakao_login_challenge.dart';
 import 'kakao_sign_in.dart';
 import 'sign_up_response.dart';
 import 'user_storage.dart';
@@ -29,7 +30,12 @@ class AuthRepositoryImpl implements AuthRepository {
   static const restoreTimeout = Duration(seconds: 5);
 
   @override
-  Future<AppUser> signUp({required String name, required UserRole role}) async {
+  Future<AppUser> signUp({
+    required String name,
+    required UserRole role,
+    required bool age14OrOlderConfirmed,
+  }) async {
+    if (!age14OrOlderConfirmed) throw const AgeConfirmationRequired();
     final registrationToken = _registrationToken;
     if (registrationToken == null) {
       throw StateError('카카오 로그인을 다시 진행해 주세요.');
@@ -38,6 +44,7 @@ class AuthRepositoryImpl implements AuthRepository {
       name: name.trim(),
       role: role.apiValue,
       registrationToken: registrationToken,
+      age14OrOlderConfirmed: age14OrOlderConfirmed,
     );
     final response = SignUpResponse.fromJson(json);
 
@@ -71,10 +78,20 @@ class AuthRepositoryImpl implements AuthRepository {
     bool chooseAccount = false,
     void Function()? onVerified,
   }) async {
-    final idToken = await _kakaoSignIn.signIn(chooseAccount: chooseAccount);
+    _registrationToken = null;
+    final challenge = KakaoLoginChallenge.fromJson(
+      await _dataSource.issueKakaoChallenge(),
+    );
+    final idToken = await _kakaoSignIn.signIn(
+      nonce: challenge.nonce,
+      chooseAccount: chooseAccount,
+    );
     onVerified?.call();
     final response = KakaoLoginResponse.fromJson(
-      await _dataSource.loginWithKakao(idToken: idToken),
+      await _dataSource.loginWithKakao(
+        idToken: idToken,
+        challengeId: challenge.challengeId,
+      ),
     );
 
     final user = response.user;

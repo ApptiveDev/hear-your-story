@@ -47,7 +47,7 @@ class R2RecordingStorageTest {
 		s3Client = mock(S3Client.class);
 		presigner = mock(S3Presigner.class);
 		R2Properties properties = new R2Properties("account", "access-key", "secret-key", "recordings",
-		    Duration.ofMinutes(15));
+		    Duration.ofMinutes(15), "default");
 		Clock clock = Clock.fixed(Instant.parse("2026-09-26T10:00:00Z"), ZoneOffset.UTC);
 		storage = new R2RecordingStorage(s3Client, presigner, properties, clock);
 	}
