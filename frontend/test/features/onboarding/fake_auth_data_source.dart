@@ -12,7 +12,7 @@ class FakeAuthDataSource implements AuthDataSource {
 
   final String pairingStatus;
   final Object? error;
-  final requests = <Map<String, String>>[];
+  final requests = <Map<String, Object>>[];
 
   /// `GET /users/me` 응답. [meError]가 있으면 그것을 던진다.
   Map<String, dynamic>? me;
@@ -56,12 +56,16 @@ class FakeAuthDataSource implements AuthDataSource {
     required String name,
     required String role,
     required String registrationToken,
+    required bool age14OrOlderConfirmed,
   }) async {
     requests.add({
       'name': name,
       'role': role,
       'registrationToken': registrationToken,
+      'age14OrOlderConfirmed': age14OrOlderConfirmed,
     });
+    // 서버처럼 만 14세 이상 확인이 없으면 거절한다 (계약 5.1)
+    if (!age14OrOlderConfirmed) throw ageNotConfirmedError();
     final e = error;
     if (e != null) throw e;
     return {

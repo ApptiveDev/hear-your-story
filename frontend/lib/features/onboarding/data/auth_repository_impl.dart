@@ -30,7 +30,12 @@ class AuthRepositoryImpl implements AuthRepository {
   static const restoreTimeout = Duration(seconds: 5);
 
   @override
-  Future<AppUser> signUp({required String name, required UserRole role}) async {
+  Future<AppUser> signUp({
+    required String name,
+    required UserRole role,
+    required bool age14OrOlderConfirmed,
+  }) async {
+    if (!age14OrOlderConfirmed) throw const AgeConfirmationRequired();
     final registrationToken = _registrationToken;
     if (registrationToken == null) {
       throw StateError('카카오 로그인을 다시 진행해 주세요.');
@@ -39,6 +44,7 @@ class AuthRepositoryImpl implements AuthRepository {
       name: name.trim(),
       role: role.apiValue,
       registrationToken: registrationToken,
+      age14OrOlderConfirmed: age14OrOlderConfirmed,
     );
     final response = SignUpResponse.fromJson(json);
 

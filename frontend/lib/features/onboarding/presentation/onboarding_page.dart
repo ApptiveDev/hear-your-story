@@ -12,6 +12,8 @@ import '../../../core/widgets/error_text.dart';
 import '../../../core/widgets/page_title.dart';
 import '../../../core/widgets/step_layout.dart';
 import '../domain/app_user.dart';
+import '../domain/auth_repository.dart';
+import '../data/auth_data_source.dart';
 import '../data/kakao_sign_in.dart';
 import 'kakao_login_controller.dart';
 import 'session.dart';
@@ -50,7 +52,16 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
     final role = _role;
     final name = _nameController.text.trim();
     if (role == null || name.isEmpty) return;
-    ref.read(signUpControllerProvider.notifier).submit(name: name, role: role);
+    ref
+        .read(signUpControllerProvider.notifier)
+        .submit(
+          name: name,
+          role: role,
+          // 로그인 화면에서 사용자가 직접 체크한 값. 기본값을 두지 않는다
+          age14OrOlderConfirmed: ref
+              .read(kakaoLoginControllerProvider)
+              .ageConfirmed,
+        );
   }
 
   Future<void> _recoverRegisteredAccount() async {
@@ -80,6 +91,16 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
       if (error is ApiException &&
           error.errorCode == 'KAKAO_ACCOUNT_ALREADY_REGISTERED') {
         unawaited(_recoverRegisteredAccount());
+        return;
+      }
+      // 연령 확인이 없거나 서버가 거절하면 로그인 화면에서 다시 확인받는다
+      if (error is AgeConfirmationRequired ||
+          (error is ApiException &&
+              error.invalidFields.contains(ageConfirmedField))) {
+        ref.invalidate(signUpControllerProvider);
+        ref
+            .read(kakaoLoginControllerProvider.notifier)
+            .requireAgeConfirmation();
         return;
       }
       final user = next.value;
@@ -169,6 +190,15 @@ class _KakaoLoginStep extends ConsumerWidget {
               children: [
                 const Expanded(child: Center(child: _LoginHero())),
                 const SizedBox(height: 40),
+                _AgeCheck(
+                  value: state.ageConfirmed,
+                  onChanged: state.busy
+                      ? null
+                      : (v) => ref
+                            .read(kakaoLoginControllerProvider.notifier)
+                            .setAgeConfirmed(v),
+                ),
+                const SizedBox(height: 16),
                 if (state.error != null) ...[
                   _ErrorMessage(error: state.error!, login: true),
                   const SizedBox(height: 16),
@@ -184,6 +214,55 @@ class _KakaoLoginStep extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 만 14세 이상 확인. 기본 미체크이며 체크 전에는 카카오 로그인을 시작하지 않는다.
+///
+/// 자기 신고 확인일 뿐 실제 나이 인증이나 개인정보 수집·이용 동의를 대신하지 않는다.
+/// 생년월일·나이는 받지 않는다.
+class _AgeCheck extends StatelessWidget {
+  const _AgeCheck({required this.value, required this.onChanged});
+
+  final bool value;
+
+  /// 로그인 중에는 null(바꿀 수 없음)
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 글자를 눌러도 체크되고, 화면 읽기는 체크 상자 하나로 읽는다
+        MergeSemantics(
+          child: InkWell(
+            onTap: onChanged == null ? null : () => onChanged!(!value),
+            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+            child: Row(
+              children: [
+                Checkbox(
+                  value: value,
+                  onChanged: onChanged == null
+                      ? null
+                      : (v) => onChanged!(v ?? false),
+                ),
+                const SizedBox(width: 4),
+                const Expanded(
+                  child: Text('만 14세 이상입니다', style: AppText.labelM),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          keepWords('만 14세 미만은 가입할 수 없어요.'),
+          textAlign: TextAlign.center,
+          style: AppText.bodyS,
         ),
       ],
     );
@@ -697,6 +776,7 @@ class _ErrorMessage extends StatelessWidget {
     final e = error;
     const loginFailed = '카카오 로그인에 실패했어요. 다시 시도해 주세요.';
     if (e is KakaoSignInFailed) return loginFailed;
+    if (e is AgeConfirmationRequired) return '만 14세 이상인지 확인해 주세요.';
     if (e is ApiException) {
       final status = e.statusCode;
       if (login && status != null && status < 500 && status != 429) {

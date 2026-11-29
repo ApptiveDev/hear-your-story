@@ -149,6 +149,12 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        // 글씨가 크면 체크·로그인 버튼이 아래로 밀리지만 스크롤로 닿아야 한다
+        await tester.ensureVisible(find.text('카카오 로그인'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('만 14세 이상입니다'));
+        await tester.pump();
+        expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
         await tester.tap(find.text('카카오 로그인'));
         await tester.pumpAndSettle();
         expect(find.text('누구로 시작할까요?'), findsOneWidget);
