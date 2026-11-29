@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -190,14 +189,7 @@ class _KakaoLoginStep extends ConsumerWidget {
               children: [
                 const Expanded(child: Center(child: _LoginHero())),
                 const SizedBox(height: 40),
-                _AgeCheck(
-                  value: state.ageConfirmed,
-                  onChanged: state.busy
-                      ? null
-                      : (v) => ref
-                            .read(kakaoLoginControllerProvider.notifier)
-                            .setAgeConfirmed(v),
-                ),
+                _LoginChecks(state: state),
                 const SizedBox(height: 16),
                 if (state.error != null) ...[
                   _ErrorMessage(error: state.error!, login: true),
@@ -209,8 +201,6 @@ class _KakaoLoginStep extends ConsumerWidget {
                       ref.read(kakaoLoginControllerProvider.notifier).login(),
                 ),
                 _PhaseText(phase: state.phase),
-                const SizedBox(height: 16),
-                const _TermsNotice(),
               ],
             ),
           ),
@@ -220,50 +210,102 @@ class _KakaoLoginStep extends ConsumerWidget {
   }
 }
 
-/// 만 14세 이상 확인. 기본 미체크이며 체크 전에는 카카오 로그인을 시작하지 않는다.
+/// 로그인 전 필수 체크. 모두 기본 미체크이며 체크 전에는 카카오 로그인을 시작하지 않는다.
 ///
-/// 자기 신고 확인일 뿐 실제 나이 인증이나 개인정보 수집·이용 동의를 대신하지 않는다.
-/// 생년월일·나이는 받지 않는다.
-class _AgeCheck extends StatelessWidget {
-  const _AgeCheck({required this.value, required this.onChanged});
+/// 만 14세 이상 확인은 자기 신고일 뿐 실제 나이 인증이 아니고, 개인정보 수집·이용
+/// 동의와 따로 받는다. 생년월일·나이는 받지 않는다.
+class _LoginChecks extends ConsumerWidget {
+  const _LoginChecks({required this.state});
 
+  final KakaoLoginState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(kakaoLoginControllerProvider.notifier);
+    // 로그인 중에는 바꿀 수 없다
+    final enabled = !state.busy;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _CheckRow(
+          label: '만 14세 이상입니다',
+          value: state.ageConfirmed,
+          onChanged: enabled ? (v) => notifier.setChecks(age: v) : null,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 52, bottom: 8),
+          child: Text(keepWords('만 14세 미만은 가입할 수 없어요.'), style: AppText.bodyS),
+        ),
+        _CheckRow(
+          label: '[필수] 이용약관에 동의합니다',
+          value: state.termsAgreed,
+          onChanged: enabled ? (v) => notifier.setChecks(terms: v) : null,
+          viewLabel: '이용약관 보기',
+          onView: () => context.push('/my/terms'),
+        ),
+        _CheckRow(
+          label: '[필수] 개인정보 수집·이용에 동의합니다',
+          value: state.privacyAgreed,
+          onChanged: enabled ? (v) => notifier.setChecks(privacy: v) : null,
+          viewLabel: '개인정보 처리방침 보기',
+          onView: () => context.push('/my/privacy'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 체크 상자 한 줄. 글자를 눌러도 체크되고, [onView]가 있으면 오른쪽에 `보기`를 둔다.
+class _CheckRow extends StatelessWidget {
+  const _CheckRow({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.viewLabel,
+    this.onView,
+  });
+
+  final String label;
   final bool value;
 
   /// 로그인 중에는 null(바꿀 수 없음)
   final ValueChanged<bool>? onChanged;
 
+  /// `보기` 버튼을 화면 읽기에서 읽을 이름
+  final String? viewLabel;
+  final VoidCallback? onView;
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final onChanged = this.onChanged;
+    return Row(
       children: [
-        // 글자를 눌러도 체크되고, 화면 읽기는 체크 상자 하나로 읽는다
-        MergeSemantics(
-          child: InkWell(
-            onTap: onChanged == null ? null : () => onChanged!(!value),
-            borderRadius: BorderRadius.circular(AppRadius.cardSmall),
-            child: Row(
-              children: [
-                Checkbox(
-                  value: value,
-                  onChanged: onChanged == null
-                      ? null
-                      : (v) => onChanged!(v ?? false),
-                ),
-                const SizedBox(width: 4),
-                const Expanded(
-                  child: Text('만 14세 이상입니다', style: AppText.labelM),
-                ),
-              ],
+        Expanded(
+          // 화면 읽기는 체크 상자와 글자를 하나로 읽는다
+          child: MergeSemantics(
+            child: InkWell(
+              onTap: onChanged == null ? null : () => onChanged(!value),
+              borderRadius: BorderRadius.circular(AppRadius.cardSmall),
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: value,
+                    onChanged: onChanged == null
+                        ? null
+                        : (v) => onChanged(v ?? false),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(label, style: AppText.labelM)),
+                ],
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          keepWords('만 14세 미만은 가입할 수 없어요.'),
-          textAlign: TextAlign.center,
-          style: AppText.bodyS,
-        ),
+        if (onView != null)
+          TextButton(
+            onPressed: onView,
+            child: Text('보기', semanticsLabel: viewLabel),
+          ),
       ],
     );
   }
@@ -403,51 +445,6 @@ String keepWords(String text) =>
 
 /// 보이지 않는 이음표(WORD JOINER). 이 자리에서는 줄을 바꾸지 않는다.
 const _join = '\u2060';
-
-/// 시작하면 약관에 동의한 것으로 본다는 안내. 약관 이름을 누르면 전문을 연다.
-class _TermsNotice extends StatefulWidget {
-  const _TermsNotice();
-
-  @override
-  State<_TermsNotice> createState() => _TermsNoticeState();
-}
-
-class _TermsNoticeState extends State<_TermsNotice> {
-  late final _terms = TapGestureRecognizer()
-    ..onTap = () => context.push('/my/terms');
-  late final _privacy = TapGestureRecognizer()
-    ..onTap = () => context.push('/my/privacy');
-
-  @override
-  void dispose() {
-    _terms.dispose();
-    _privacy.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const link = TextStyle(decoration: TextDecoration.underline);
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: keepWords('시작하면 ')),
-          TextSpan(text: keepWords('이용약관'), style: link, recognizer: _terms),
-          // 앞 낱말에 붙는 조사도 줄이 바뀌어 떨어지지 않게 잇는다
-          TextSpan(text: '$_join${keepWords('과 ')}'),
-          TextSpan(
-            text: keepWords('개인정보 처리방침'),
-            style: link,
-            recognizer: _privacy,
-          ),
-          TextSpan(text: '$_join${keepWords('에\n동의한 것으로 봐요')}'),
-        ],
-      ),
-      textAlign: TextAlign.center,
-      style: AppText.bodyS.copyWith(height: 1.4),
-    );
-  }
-}
 
 class _ButtonSpinner extends StatelessWidget {
   const _ButtonSpinner({this.color = AppColors.textOnPrimary});
@@ -777,6 +774,7 @@ class _ErrorMessage extends StatelessWidget {
     const loginFailed = '카카오 로그인에 실패했어요. 다시 시도해 주세요.';
     if (e is KakaoSignInFailed) return loginFailed;
     if (e is AgeConfirmationRequired) return '만 14세 이상인지 확인해 주세요.';
+    if (e is ConsentRequired) return '필수 항목에 모두 동의해 주세요.';
     if (e is ApiException) {
       final status = e.statusCode;
       if (login && status != null && status < 500 && status != 429) {
