@@ -18,8 +18,13 @@ abstract class AuthDataSource {
   /// 로그인한 사용자를 서버에서 다시 받는다.
   Future<Map<String, dynamic>> fetchMe();
 
+  Future<Map<String, dynamic>> issueKakaoChallenge();
+
   /// 카카오 id token으로 로그인한다. 응답은 [KakaoLoginResponse] 참고.
-  Future<Map<String, dynamic>> loginWithKakao({required String idToken});
+  Future<Map<String, dynamic>> loginWithKakao({
+    required String idToken,
+    required String challengeId,
+  });
 
   Future<void> logout({required String refreshToken});
 }
@@ -84,8 +89,26 @@ class MockAuthDataSource implements AuthDataSource {
     return json;
   }
 
+  var _challengeCount = 0;
   @override
-  Future<Map<String, dynamic>> loginWithKakao({required String idToken}) async {
+  Future<Map<String, dynamic>> issueKakaoChallenge() async {
+    final raw = await rootBundle.loadString(
+      'assets/mocks/auth_kakao_challenge.json',
+    );
+    final json = jsonDecode(raw) as Map<String, dynamic>;
+    json['challengeId'] = 'lch_mock_${++_challengeCount}';
+    json['expiresAt'] = DateTime.now()
+        .toUtc()
+        .add(const Duration(minutes: 5))
+        .toIso8601String();
+    return json;
+  }
+
+  @override
+  Future<Map<String, dynamic>> loginWithKakao({
+    required String idToken,
+    required String challengeId,
+  }) async {
     await Future.delayed(const Duration(milliseconds: 500));
     final file = switch (_kakaoScenario) {
       'RESTORED' => 'auth_recovery_draft',
@@ -135,11 +158,28 @@ class ApiAuthDataSource implements AuthDataSource {
   }
 
   @override
-  Future<Map<String, dynamic>> loginWithKakao({required String idToken}) async {
+  Future<Map<String, dynamic>> issueKakaoChallenge() async {
+    try {
+      final res = await _dio.post<dynamic>(
+        '/auth/kakao/challenges',
+        options: Options(extra: {'auth.public': true}),
+      );
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> loginWithKakao({
+    required String idToken,
+    required String challengeId,
+  }) async {
     try {
       final res = await _dio.post<dynamic>(
         '/auth/kakao',
-        data: {'idToken': idToken},
+        data: {'idToken': idToken, 'challengeId': challengeId},
+        options: Options(extra: {'auth.public': true}),
       );
       return res.data as Map<String, dynamic>;
     } on DioException catch (e) {

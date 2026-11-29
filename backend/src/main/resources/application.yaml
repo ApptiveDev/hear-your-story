@@ -27,6 +27,8 @@ server:
   port: ${PORT:${SERVER_PORT:8080}}
 
 app:
+  questions:
+    sequence-enabled: ${QUESTION_SEQUENCE_ENABLED:false}
   auth:
     jwt-secret: ${APP_JWT_SECRET}
     access-token-expiration-minutes: ${APP_ACCESS_TOKEN_EXPIRATION_MINUTES:30}

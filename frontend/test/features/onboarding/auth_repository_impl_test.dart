@@ -178,6 +178,26 @@ void main() {
   });
 
   group('카카오 로그인', () {
+    test('확인값 발급 실패 시 카카오 SDK와 로그인 API를 호출하지 않는다', () async {
+      dataSource.challengeError = ApiException(statusCode: 503);
+      await expectLater(
+        repository.loginWithKakao(),
+        throwsA(isA<ApiException>()),
+      );
+      expect(kakao.signInCalls, 0);
+      expect(dataSource.kakaoRequests, isEmpty);
+    });
+    test('로그인 재시도와 계정 선택마다 새로운 challenge를 발급받는다', () async {
+      dataSource.kakao = kakaoLoginJson();
+      await repository.loginWithKakao();
+      await repository.loginWithKakao(chooseAccount: true);
+      expect(dataSource.challengeCalls, 2);
+      expect(dataSource.kakaoRequests.map((r) => r['challengeId']), [
+        'lch_test_1',
+        'lch_test_2',
+      ]);
+    });
+
     test('기존 계정이면 토큰 두 개와 사용자 정보를 저장한다', () async {
       dataSource.kakao = kakaoLoginJson();
 
@@ -190,13 +210,16 @@ void main() {
       expect((await userStorage.read())?.id, 'usr_kakao');
     });
 
-    test('카카오 id token만 서버에 보낸다', () async {
+    test('카카오 id token과 서버 challenge ID만 서버에 보낸다', () async {
       dataSource.kakao = kakaoLoginJson();
 
       await repository.loginWithKakao();
 
       final request = dataSource.kakaoRequests.single;
       expect(request['idToken'], 'id-token-1');
+      expect(request['challengeId'], 'lch_test_1');
+      expect(request.containsKey('nonce'), isFalse);
+      expect(kakao.nonces.single, List.filled(43, 'a').join());
       expect(request.containsKey('deviceId'), isFalse);
     });
 
