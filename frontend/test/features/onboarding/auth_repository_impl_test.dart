@@ -8,6 +8,7 @@ import 'package:life_record/features/onboarding/data/auth_repository_impl.dart';
 import 'package:life_record/features/onboarding/data/user_storage.dart';
 import 'package:life_record/features/onboarding/data/kakao_sign_in.dart';
 import 'package:life_record/features/onboarding/domain/app_user.dart';
+import 'package:life_record/features/onboarding/domain/auth_repository.dart';
 import 'package:life_record/features/onboarding/domain/login_result.dart';
 
 import 'fake_auth_data_source.dart';
@@ -41,7 +42,11 @@ void main() {
 
   test('가입하면 토큰과 사용자 정보를 저장한다', () async {
     await prepareRegistration();
-    final user = await repository.signUp(name: '김민지', role: UserRole.child);
+    final user = await repository.signUp(
+      name: '김민지',
+      role: UserRole.child,
+      age14OrOlderConfirmed: true,
+    );
 
     expect(user.name, '김민지');
     expect(user.role, UserRole.child);
@@ -56,7 +61,11 @@ void main() {
 
   test('이름 앞뒤 공백을 지우고 역할을 API 값으로 보낸다', () async {
     await prepareRegistration();
-    await repository.signUp(name: '  김영희 ', role: UserRole.parent);
+    await repository.signUp(
+      name: '  김영희 ',
+      role: UserRole.parent,
+      age14OrOlderConfirmed: true,
+    );
 
     expect(dataSource.requests.single['name'], '김영희');
     expect(dataSource.requests.single['role'], 'PARENT');
@@ -64,15 +73,60 @@ void main() {
 
   test('카카오 로그인에서 받은 가입용 token을 가입 요청에만 보낸다', () async {
     await prepareRegistration();
-    await repository.signUp(name: '김영희', role: UserRole.parent);
+    await repository.signUp(
+      name: '김영희',
+      role: UserRole.parent,
+      age14OrOlderConfirmed: true,
+    );
 
     expect(
       dataSource.requests.single['registrationToken'],
       'registration-token',
     );
     await expectLater(
-      repository.signUp(name: '김영희', role: UserRole.parent),
+      repository.signUp(
+        name: '김영희',
+        role: UserRole.parent,
+        age14OrOlderConfirmed: true,
+      ),
       throwsStateError,
+    );
+  });
+
+  test('만 14세 이상 확인을 체크한 값 그대로 가입 요청에 보낸다', () async {
+    await prepareRegistration();
+    await repository.signUp(
+      name: '김영희',
+      role: UserRole.parent,
+      age14OrOlderConfirmed: true,
+    );
+
+    expect(dataSource.requests.single['age14OrOlderConfirmed'], isTrue);
+  });
+
+  test('만 14세 이상 확인이 없으면 가입 요청을 보내지 않고 가입용 token도 유지한다', () async {
+    await prepareRegistration();
+
+    await expectLater(
+      repository.signUp(
+        name: '김민지',
+        role: UserRole.child,
+        age14OrOlderConfirmed: false,
+      ),
+      throwsA(isA<AgeConfirmationRequired>()),
+    );
+    expect(dataSource.requests, isEmpty);
+    expect(await tokenStorage.read(), isNull);
+
+    // 확인 후에는 같은 가입용 token으로 가입할 수 있다 (계약 5.1)
+    await repository.signUp(
+      name: '김민지',
+      role: UserRole.child,
+      age14OrOlderConfirmed: true,
+    );
+    expect(
+      dataSource.requests.single['registrationToken'],
+      'registration-token',
     );
   });
 
@@ -178,6 +232,26 @@ void main() {
   });
 
   group('카카오 로그인', () {
+    test('확인값 발급 실패 시 카카오 SDK와 로그인 API를 호출하지 않는다', () async {
+      dataSource.challengeError = ApiException(statusCode: 503);
+      await expectLater(
+        repository.loginWithKakao(),
+        throwsA(isA<ApiException>()),
+      );
+      expect(kakao.signInCalls, 0);
+      expect(dataSource.kakaoRequests, isEmpty);
+    });
+    test('로그인 재시도와 계정 선택마다 새로운 challenge를 발급받는다', () async {
+      dataSource.kakao = kakaoLoginJson();
+      await repository.loginWithKakao();
+      await repository.loginWithKakao(chooseAccount: true);
+      expect(dataSource.challengeCalls, 2);
+      expect(dataSource.kakaoRequests.map((r) => r['challengeId']), [
+        'lch_test_1',
+        'lch_test_2',
+      ]);
+    });
+
     test('기존 계정이면 토큰 두 개와 사용자 정보를 저장한다', () async {
       dataSource.kakao = kakaoLoginJson();
 
@@ -190,13 +264,16 @@ void main() {
       expect((await userStorage.read())?.id, 'usr_kakao');
     });
 
-    test('카카오 id token만 서버에 보낸다', () async {
+    test('카카오 id token과 서버 challenge ID만 서버에 보낸다', () async {
       dataSource.kakao = kakaoLoginJson();
 
       await repository.loginWithKakao();
 
       final request = dataSource.kakaoRequests.single;
       expect(request['idToken'], 'id-token-1');
+      expect(request['challengeId'], 'lch_test_1');
+      expect(request.containsKey('nonce'), isFalse);
+      expect(kakao.nonces.single, List.filled(43, 'a').join());
       expect(request.containsKey('deviceId'), isFalse);
     });
 
@@ -224,7 +301,11 @@ void main() {
       dataSource.kakao = kakaoLoginJson(status: 'REGISTRATION_REQUIRED');
       await repository.loginWithKakao();
 
-      await repository.signUp(name: '김민지', role: UserRole.child);
+      await repository.signUp(
+        name: '김민지',
+        role: UserRole.child,
+        age14OrOlderConfirmed: true,
+      );
 
       expect(await tokenStorage.read(), 'token_for_김민지');
       expect(await tokenStorage.readRefresh(), 'refresh_for_김민지');

@@ -6,6 +6,13 @@ import 'package:life_record/features/today/presentation/today_page.dart';
 import 'today_fixtures.dart';
 
 void main() {
+  test('자녀용 문구는 서버 응답 그대로 읽고 공통 질문으로 바꾸지 않는다', () {
+    final today = Today.fromJson(todayFixture('child_question'));
+    expect(today.viewerRole, UserRole.child);
+    expect(today.question.text, '요즘 친구들과 자주 하는 놀이가 있나요?');
+    expect(today.question.audioUrl, isNull);
+  });
+
   test('삭제된 오늘 답은 음성·텍스트 파싱 없이 안내로 읽고 제출 상태를 유지한다', () {
     final today = Today.fromJson(todayFixture('deleted'));
     expect(today.myAnswer, isA<DeletedAnswer>());

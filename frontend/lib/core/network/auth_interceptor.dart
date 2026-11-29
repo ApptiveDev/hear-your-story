@@ -30,6 +30,10 @@ class AuthInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    if (options.extra['auth.public'] == true) {
+      handler.next(options);
+      return;
+    }
     final token = await _storage.read();
     if (token != null) options.headers['Authorization'] = 'Bearer $token';
     options.extra[_usedToken] = token;
@@ -42,6 +46,7 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final options = err.requestOptions;
+    if (options.extra['auth.public'] == true) return handler.next(err);
     if (err.response?.statusCode != 401) return handler.next(err);
     if (!_refreshEnabled || options.extra[_retried] == true) {
       return _expire(err, handler);

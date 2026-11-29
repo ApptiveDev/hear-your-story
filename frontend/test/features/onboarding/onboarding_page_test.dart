@@ -7,6 +7,7 @@ import '../../helpers/no_month_records.dart';
 
 import 'package:life_record/app/app.dart';
 import 'package:life_record/core/network/api_exception.dart';
+import 'package:life_record/features/onboarding/data/auth_data_source.dart';
 import 'package:life_record/features/onboarding/data/auth_providers.dart';
 import 'package:life_record/features/onboarding/data/kakao_sign_in.dart';
 import 'package:life_record/features/onboarding/presentation/onboarding_page.dart';
@@ -16,6 +17,7 @@ import 'package:life_record/features/today/data/today_providers.dart';
 import '../pairing/fake_pairing_data_source.dart';
 import '../today/today_fixtures.dart';
 import 'fake_auth_data_source.dart';
+import '../../helpers/login_checks.dart';
 import '../../helpers/phone_size.dart';
 
 Future<void> _pumpApp(
@@ -41,6 +43,7 @@ Future<void> _pumpApp(
     ),
   );
   await tester.pumpAndSettle();
+  await checkLoginRequirements(tester);
   await tester.tap(find.text('카카오 로그인'));
   await tester.pumpAndSettle();
 }
@@ -174,6 +177,24 @@ void main() {
 
     expect(find.text('카카오 로그인'), findsOneWidget);
     expect(find.textContaining('같은 카카오 계정으로 다시 로그인해 주세요.'), findsOneWidget);
+    // 계정이 바뀔 수 있으므로 연령 확인과 동의를 다시 받는다
+    expect(loginChecks(tester), [false, false, false]);
+  });
+
+  testWidgets('서버가 연령 확인을 거절하면 로그인 화면에서 다시 확인받는다', (tester) async {
+    await _pumpApp(tester, FakeAuthDataSource(error: ageNotConfirmedError()));
+
+    await _chooseRole(tester, '부모');
+    await tester.enterText(find.byType(TextField), '김영희');
+    await tester.pump();
+    await tester.tap(find.text('시작하기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('카카오 로그인'), findsOneWidget);
+    expect(find.text('만 14세 이상인지 확인해 주세요.'), findsOneWidget);
+    expect(find.text('이름을 다시 확인해 주세요.'), findsNothing);
+    // 연령 체크만 풀고 동의는 유지한다
+    expect(loginChecks(tester), [false, true, true]);
   });
 
   testWidgets('네트워크가 끊기면 연결 확인 안내를 보여준다', (tester) async {

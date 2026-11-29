@@ -73,7 +73,7 @@ public class StoryService {
 			return new StoryPageResponse(List.of(), null, false);
 		}
 
-		return toResponse(page, hasNext);
+		return toResponse(page, hasNext, authenticatedUser);
 	}
 
 	private StoryPageResponse getStoriesByMonth(String month, String encodedCursor, Integer requestedLimit,
@@ -95,10 +95,10 @@ public class StoryService {
 		requirePairHistory(authenticatedUser.userId());
 		List<Assignment> assignments = assignmentRepository.findRevealedByMonth(authenticatedUser.userId(),
 		    yearMonth.atDay(1), yearMonth.atEndOfMonth());
-		return toResponse(assignments, false);
+		return toResponse(assignments, false, authenticatedUser);
 	}
 
-	private StoryPageResponse toResponse(List<Assignment> page, boolean hasNext) {
+	private StoryPageResponse toResponse(List<Assignment> page, boolean hasNext, AuthenticatedUser authenticatedUser) {
 		if (page.isEmpty()) {
 			return new StoryPageResponse(List.of(), null, false);
 		}
@@ -109,22 +109,23 @@ public class StoryService {
 		Map<String, ChildAnswer> childAnswers = childAnswerRepository.findAllByAssignment_IdIn(assignmentIds).stream()
 		    .collect(Collectors.toMap(answer -> answer.getAssignment().getId(), Function.identity()));
 
-		List<StoryItemResponse> items = page.stream().map(
-		    assignment -> toItem(assignment, recordings.get(assignment.getId()), childAnswers.get(assignment.getId())))
-		    .toList();
+		List<StoryItemResponse> items = page.stream().map(assignment -> toItem(assignment,
+		    recordings.get(assignment.getId()), childAnswers.get(assignment.getId()), authenticatedUser)).toList();
 		String nextCursor = hasNext
 		    ? new StoryCursor(page.get(page.size() - 1).getAssignedDate(), page.get(page.size() - 1).getId()).encode()
 		    : null;
 		return new StoryPageResponse(items, nextCursor, hasNext);
 	}
 
-	private StoryItemResponse toItem(Assignment assignment, Recording recording, ChildAnswer childAnswer) {
+	private StoryItemResponse toItem(Assignment assignment, Recording recording, ChildAnswer childAnswer,
+	    AuthenticatedUser authenticatedUser) {
 		Question question = assignment.getQuestion();
 		OffsetDateTime revealedAt = recording.getSubmittedAt().isAfter(childAnswer.getSubmittedAt())
 		    ? recording.getSubmittedAt()
 		    : childAnswer.getSubmittedAt();
 		return new StoryItemResponse(storyId(assignment.getId()), assignment.getId(), assignment.getAssignedDate(),
-		    new StoryQuestionResponse(question.getId(), question.getText(), question.getCategory()),
+		    new StoryQuestionResponse(question.getId(), question.textFor(authenticatedUser.role()),
+		        question.getCategory()),
 		    toParentAnswer(recording), toChildAnswer(childAnswer), revealedAt);
 	}
 
