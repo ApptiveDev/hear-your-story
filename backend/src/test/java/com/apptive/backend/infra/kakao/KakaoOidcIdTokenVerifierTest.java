@@ -22,11 +22,20 @@ class KakaoOidcIdTokenVerifierTest {
 
 	@Test
 	void returnsVerifiedSubject() {
-		Jwt jwt = Jwt.withTokenValue("id-token").header("alg", "RS256").subject("kakao-subject").issuedAt(Instant.now())
-		    .expiresAt(Instant.now().plusSeconds(3600)).build();
+		Jwt jwt = Jwt.withTokenValue("id-token").header("alg", "RS256").subject("kakao-subject")
+		    .claim("nonce", "signed-nonce").issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(3600)).build();
 		when(jwtDecoder.decode("id-token")).thenReturn(jwt);
 
 		assertThat(verifier.verify("id-token").subject()).isEqualTo("kakao-subject");
+		assertThat(verifier.verify("id-token").nonce()).isEqualTo("signed-nonce");
+	}
+
+	@Test
+	void nonStringNonceIsNotCoercedIntoAValidNonce() {
+		Jwt jwt = Jwt.withTokenValue("typed-token").header("alg", "RS256").subject("subject").claim("nonce", 123)
+		    .build();
+		when(jwtDecoder.decode("typed-token")).thenReturn(jwt);
+		assertThat(verifier.verify("typed-token").nonce()).isNull();
 	}
 
 	@Test

@@ -26,7 +26,7 @@ abstract class KakaoSignIn {
   /// 실패하면 [KakaoSignInCancelled]나 [KakaoSignInFailed]를 던진다.
   ///
   /// [chooseAccount]면 카카오톡에 로그인된 계정을 바로 쓰지 않고 계정을 고르게 한다.
-  Future<String> signIn({bool chooseAccount = false});
+  Future<String> signIn({required String nonce, bool chooseAccount = false});
 
   /// 카카오 SDK에 남은 로그인 정보를 지운다. 실패해도 던지지 않는다.
   Future<void> signOut();
@@ -34,7 +34,10 @@ abstract class KakaoSignIn {
 
 class KakaoSdkSignIn implements KakaoSignIn {
   @override
-  Future<String> signIn({bool chooseAccount = false}) async {
+  Future<String> signIn({
+    required String nonce,
+    bool chooseAccount = false,
+  }) async {
     if (AppConfig.kakaoNativeAppKey.isEmpty) {
       throw const KakaoSignInFailed('KAKAO_NATIVE_APP_KEY 없이 빌드했다');
     }
@@ -43,8 +46,9 @@ class KakaoSdkSignIn implements KakaoSignIn {
       token = chooseAccount
           ? await UserApi.instance.loginWithKakaoAccount(
               prompts: [Prompt.selectAccount],
+              nonce: nonce,
             )
-          : await _login();
+          : await _login(nonce);
     } on KakaoSignInCancelled {
       rethrow;
     } on Object catch (e) {
@@ -60,16 +64,16 @@ class KakaoSdkSignIn implements KakaoSignIn {
   }
 
   /// 카카오톡이 있으면 카카오톡으로, 없거나 카카오톡 로그인이 안 되면 카카오 계정으로.
-  Future<OAuthToken> _login() async {
+  Future<OAuthToken> _login(String nonce) async {
     if (!await isKakaoTalkInstalled()) {
-      return UserApi.instance.loginWithKakaoAccount();
+      return UserApi.instance.loginWithKakaoAccount(nonce: nonce);
     }
     try {
-      return await UserApi.instance.loginWithKakaoTalk();
+      return await UserApi.instance.loginWithKakaoTalk(nonce: nonce);
     } on Object catch (e) {
       if (_isCancel(e)) throw const KakaoSignInCancelled();
       // 카카오톡에 연결된 계정이 없는 경우 등은 카카오 계정 로그인으로 다시 시도한다
-      return UserApi.instance.loginWithKakaoAccount();
+      return UserApi.instance.loginWithKakaoAccount(nonce: nonce);
     }
   }
 
@@ -98,7 +102,10 @@ class FakeKakaoSignIn implements KakaoSignIn {
   );
 
   @override
-  Future<String> signIn({bool chooseAccount = false}) async {
+  Future<String> signIn({
+    required String nonce,
+    bool chooseAccount = false,
+  }) async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     switch (_scenario) {
       case 'CANCELLED':

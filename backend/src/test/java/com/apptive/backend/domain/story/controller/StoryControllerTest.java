@@ -81,6 +81,18 @@ class StoryControllerTest {
 	}
 
 	@Test
+	void roleSpecificTextIsUsedForHistoryAndCalendar() throws Exception {
+		Question question = assignmentRepository.findById("asg_story_new").orElseThrow().getQuestion();
+		question.updateChildText("자녀용 지난 질문");
+		mockMvc.perform(get("/api/v1/stories").header("Authorization", bearer(child))).andExpect(status().isOk())
+		    .andExpect(jsonPath("$.items[0].question.text").value("자녀용 지난 질문"));
+		mockMvc.perform(get("/api/v1/stories").param("month", "2000-01").header("Authorization", bearer(child)))
+		    .andExpect(status().isOk()).andExpect(jsonPath("$.items[1].question.text").value("자녀용 지난 질문"));
+		mockMvc.perform(get("/api/v1/stories").header("Authorization", bearer(parent))).andExpect(status().isOk())
+		    .andExpect(jsonPath("$.items[0].question.text").value("최근 질문"));
+	}
+
+	@Test
 	void returnsOnlyRevealedStoriesNewestFirstWithCursor() throws Exception {
 		MvcResult firstResult = mockMvc
 		    .perform(get("/api/v1/stories").param("limit", "1").header("Authorization", bearer(parent)))

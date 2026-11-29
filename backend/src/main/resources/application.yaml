@@ -40,6 +40,8 @@ app:
     rest-api-key: ${KAKAO_REST_API_KEY:}
     client-secret: ${KAKAO_CLIENT_SECRET:}
     redirect-uri: ${WEB_DELETION_REDIRECT_URI:}
+  questions:
+    sequence-enabled: ${QUESTION_SEQUENCE_ENABLED:false}
   auth:
     jwt-secret: ${APP_JWT_SECRET}
     access-token-expiration-minutes: ${APP_ACCESS_TOKEN_EXPIRATION_MINUTES:30}
@@ -78,4 +80,5 @@ app:
     access-key-id: ${R2_ACCESS_KEY_ID:}
     secret-access-key: ${R2_SECRET_ACCESS_KEY:}
     bucket-name: ${R2_BUCKET_NAME:}
+    jurisdiction: ${R2_JURISDICTION:default}
     signed-url-duration: ${R2_SIGNED_URL_DURATION:15m}

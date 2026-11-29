@@ -1,7 +1,8 @@
 # [API] 앱 밖 계정 삭제를 위한 카카오 웹 본인 확인 경로
 
-[API Issue #105](https://github.com/ApptiveDev/hear-your-story/issues/105)에 등록한 구현안이다.
-담당자 확인·실환경 QA 전이므로 확정 계약이나 출시 완료로 간주하지 않는다.
+[API Issue #105](https://github.com/ApptiveDev/hear-your-story/issues/105)에 등록한 구현 기록이다.
+2026-11-29 코드·계약 검토 후 병합을 준비하며, 실제 활성화·실계정 QA·공개 URL 등록은 별도 운영 작업이다.
+단일 API 기준은 `api-contract.md` 5.17이다.
 
 ## 현재·제안
 
@@ -22,6 +23,6 @@
 ## 병합 전 확인
 
 - [x] API Issue #105 등록.
-- [ ] 백엔드·프론트 담당자 확인.
-- [ ] 기존 Flutter 영향 없음과 브라우저 계약 확인.
+- [x] 백엔드 구현·웹 보안 경로·계약 검토.
+- [x] 기존 Flutter JSON·모델·Mock 변경 없음과 브라우저 계약 확인.
 - [ ] 카카오 콘솔·서버 설정 및 스테이징 QA.

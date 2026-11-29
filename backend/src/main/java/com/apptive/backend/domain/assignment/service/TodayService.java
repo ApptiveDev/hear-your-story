@@ -26,8 +26,8 @@ import com.apptive.backend.domain.assignment.entity.SubmissionStatus;
 import com.apptive.backend.domain.assignment.repository.AssignmentRepository;
 import com.apptive.backend.domain.pair.entity.FamilyPair;
 import com.apptive.backend.domain.pair.repository.FamilyPairRepository;
+import com.apptive.backend.domain.question.QuestionSelector;
 import com.apptive.backend.domain.question.entity.Question;
-import com.apptive.backend.domain.question.repository.QuestionRepository;
 import com.apptive.backend.domain.recording.entity.Recording;
 import com.apptive.backend.domain.recording.repository.RecordingRepository;
 import com.apptive.backend.domain.user.entity.Role;
@@ -41,7 +41,7 @@ public class TodayService {
 
 	private final FamilyPairRepository familyPairRepository;
 	private final AssignmentRepository assignmentRepository;
-	private final QuestionRepository questionRepository;
+	private final QuestionSelector questionSelector;
 	private final ChildAnswerRepository childAnswerRepository;
 	private final RecordingRepository recordingRepository;
 	private final RecordingStorage recordingStorage;
@@ -61,8 +61,7 @@ public class TodayService {
 	}
 
 	private Assignment createAssignment(FamilyPair familyPair, LocalDate today) {
-		Question question = questionRepository.findByScheduledDateAndActiveTrue(today)
-		    .orElseThrow(() -> new ApiException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND));
+		Question question = questionSelector.select(familyPair, today);
 		return assignmentRepository
 		    .save(new Assignment(idGenerator.generate("asg"), familyPair, question, today, OffsetDateTime.now(clock)));
 	}
@@ -87,8 +86,11 @@ public class TodayService {
 
 		return new TodayResponse(
 		    new TodayAssignmentResponse(assignment.getId(), assignment.getAssignedDate(),
-		        new TodayQuestionResponse(question.getId(), question.getText(), question.getCategory(),
-		            question.getAudioUrl())),
+		        new TodayQuestionResponse(question.getId(), question.textFor(authenticatedUser.role()),
+		            question.getCategory(),
+		            authenticatedUser.role() == Role.CHILD && !question.textFor(Role.CHILD).equals(question.getText())
+		                ? null
+		                : question.getAudioUrl())),
 		    authenticatedUser.role(), parentStatus, childStatus, revealStatus, revealed, myAnswer, partnerAnswer);
 	}
 

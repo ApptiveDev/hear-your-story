@@ -13,16 +13,31 @@ abstract class AuthDataSource {
     required String name,
     required String role,
     required String registrationToken,
+    required bool age14OrOlderConfirmed,
   });
 
   /// 로그인한 사용자를 서버에서 다시 받는다.
   Future<Map<String, dynamic>> fetchMe();
 
+  Future<Map<String, dynamic>> issueKakaoChallenge();
+
   /// 카카오 id token으로 로그인한다. 응답은 [KakaoLoginResponse] 참고.
-  Future<Map<String, dynamic>> loginWithKakao({required String idToken});
+  Future<Map<String, dynamic>> loginWithKakao({
+    required String idToken,
+    required String challengeId,
+  });
 
   Future<void> logout({required String refreshToken});
 }
+
+/// 만 14세 이상 확인 없이 가입하면 서버가 주는 오류 (계약 5.1).
+ApiException ageNotConfirmedError() => ApiException(
+  statusCode: 400,
+  errorCode: 'VALIDATION_ERROR',
+  invalidFields: const [ageConfirmedField],
+);
+
+const ageConfirmedField = 'age14OrOlderConfirmed';
 
 class MockAuthDataSource implements AuthDataSource {
   /// 카카오 로그인 결과를 바꿀 때: --dart-define=MOCK_KAKAO=RESTORED
@@ -49,8 +64,11 @@ class MockAuthDataSource implements AuthDataSource {
     required String name,
     required String role,
     required String registrationToken,
+    required bool age14OrOlderConfirmed,
   }) async {
     await Future.delayed(const Duration(milliseconds: 500)); // 로딩 확인용
+    // 서버처럼 만 14세 이상 확인이 없으면 가입을 거절한다 (계약 5.1)
+    if (!age14OrOlderConfirmed) throw ageNotConfirmedError();
     final file = role == 'PARENT' ? 'user_parent' : 'user_child';
     final raw = await rootBundle.loadString('assets/mocks/$file.json');
     final json = jsonDecode(raw) as Map<String, dynamic>;
@@ -84,8 +102,26 @@ class MockAuthDataSource implements AuthDataSource {
     return json;
   }
 
+  var _challengeCount = 0;
   @override
-  Future<Map<String, dynamic>> loginWithKakao({required String idToken}) async {
+  Future<Map<String, dynamic>> issueKakaoChallenge() async {
+    final raw = await rootBundle.loadString(
+      'assets/mocks/auth_kakao_challenge.json',
+    );
+    final json = jsonDecode(raw) as Map<String, dynamic>;
+    json['challengeId'] = 'lch_mock_${++_challengeCount}';
+    json['expiresAt'] = DateTime.now()
+        .toUtc()
+        .add(const Duration(minutes: 5))
+        .toIso8601String();
+    return json;
+  }
+
+  @override
+  Future<Map<String, dynamic>> loginWithKakao({
+    required String idToken,
+    required String challengeId,
+  }) async {
     await Future.delayed(const Duration(milliseconds: 500));
     final file = switch (_kakaoScenario) {
       'RESTORED' => 'auth_recovery_draft',
@@ -108,6 +144,7 @@ class ApiAuthDataSource implements AuthDataSource {
     required String name,
     required String role,
     required String registrationToken,
+    required bool age14OrOlderConfirmed,
   }) async {
     try {
       final res = await _dio.post(
@@ -116,6 +153,7 @@ class ApiAuthDataSource implements AuthDataSource {
           'name': name,
           'role': role,
           'registrationToken': registrationToken,
+          'age14OrOlderConfirmed': age14OrOlderConfirmed,
         },
       );
       return res.data as Map<String, dynamic>;
@@ -135,11 +173,28 @@ class ApiAuthDataSource implements AuthDataSource {
   }
 
   @override
-  Future<Map<String, dynamic>> loginWithKakao({required String idToken}) async {
+  Future<Map<String, dynamic>> issueKakaoChallenge() async {
+    try {
+      final res = await _dio.post<dynamic>(
+        '/auth/kakao/challenges',
+        options: Options(extra: {'auth.public': true}),
+      );
+      return res.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> loginWithKakao({
+    required String idToken,
+    required String challengeId,
+  }) async {
     try {
       final res = await _dio.post<dynamic>(
         '/auth/kakao',
-        data: {'idToken': idToken},
+        data: {'idToken': idToken, 'challengeId': challengeId},
+        options: Options(extra: {'auth.public': true}),
       );
       return res.data as Map<String, dynamic>;
     } on DioException catch (e) {

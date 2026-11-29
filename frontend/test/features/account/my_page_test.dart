@@ -188,8 +188,21 @@ void main() {
     expect(find.text('1. 수집하는 정보'), findsOneWidget);
     // 긴 본문은 스크롤해야 보인다
     await tester.scrollUntilVisible(find.text('4. 맡겨서 처리하는 곳'), 300);
-    await tester.scrollUntilVisible(find.textContaining('· OpenAI:'), 200);
-    expect(find.textContaining('· OpenAI:'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('· R2 이전 국가: 운영 음성 파일은 미국 관할'),
+      200,
+    );
+    expect(find.textContaining('미국 관할로 지정한 R2 버킷'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('· OpenAI OpCo, LLC:'),
+      200,
+    );
+    expect(find.textContaining('· OpenAI OpCo, LLC:'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('· OpenAI 이전 국가와 지역 설정: Global'),
+      200,
+    );
+    expect(find.textContaining('Global 설정을 사용해 미국을 포함한 해외'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('· 개인정보 문의 이메일: jesuji030502@naver.com'),
       200,

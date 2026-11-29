@@ -37,8 +37,8 @@ public class SecurityConfig {
 		    .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(authenticationEntryPoint)
 		        .accessDeniedHandler(accessDeniedHandler))
 		    .authorizeHttpRequests(authorize -> authorize.requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll()
-		        .requestMatchers(HttpMethod.POST, "/api/v1/users", "/api/v1/auth/kakao", "/api/v1/auth/refresh",
-		            "/api/v1/auth/logout")
+		        .requestMatchers(HttpMethod.POST, "/api/v1/users", "/api/v1/auth/kakao",
+		            "/api/v1/auth/kakao/challenges", "/api/v1/auth/refresh", "/api/v1/auth/logout")
 		        .permitAll().requestMatchers(HttpMethod.POST, "/api/v1/pairs/invitations").hasRole("CHILD")
 		        .requestMatchers(HttpMethod.POST, "/api/v1/pairs/join").hasRole("PARENT")
 		        .requestMatchers(HttpMethod.PUT, "/api/v1/assignments/*/child-answer").hasRole("CHILD")

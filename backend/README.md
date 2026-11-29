@@ -52,6 +52,7 @@ Spring Boot는 `.env`를 자동으로 읽지 않는다. IntelliJ로 실행한다
 | `R2_ACCOUNT_ID` | Cloudflare 계정 ID |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 S3 호환 자격증명 |
 | `R2_BUCKET_NAME` | 비공개 원본 음성 bucket |
+| `R2_JURISDICTION` | 버킷 생성 시 선택한 관할: `default`(기본), `us`, `eu`, `fedramp` |
 | `STORAGE_TYPE` | `local`(기본) 또는 `r2` |
 | `AUDIO_PROCESSING_MODE` | `mock`(기본) 또는 `openai` |
 | `PROCESSING_RECOVERY_*` | 중단된 STT/TTS 작업의 복구 활성화·지연·주기·배치 크기 |
@@ -87,13 +88,54 @@ R2_ACCOUNT_ID=...
 R2_ACCESS_KEY_ID=...
 R2_SECRET_ACCESS_KEY=...
 R2_BUCKET_NAME=...
+R2_JURISDICTION=default
 ```
 
 R2 bucket은 비공개로 유지한다. 앱에는 원본 object key 대신 15분 동안 유효한
 GET Signed URL만 반환한다. 실제 모드에서도 업로드 API와 폴링 상태 계약은 Mock과
 동일하다.
 
+### 미국 관할 운영 R2 버킷 연결
+
+1. Cloudflare R2에서 새 버킷을 만들 때 **Specify jurisdiction → United States**를 선택한다.
+   Location Hint의 북미 선택과는 다르며 기존 버킷의 관할은 변경할 수 없다.
+2. 새 버킷에 한정된 Object Read & Write 자격증명을 생성한다. 키는 저장소·채팅에 공개하지 않는다.
+3. 이 설정을 지원하는 백엔드 배포에 맞춰 Railway **운영 백엔드 서비스**에
+   `R2_JURISDICTION=us`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`를 함께 설정한다.
+   `R2_ACCOUNT_ID`는 같은 Cloudflare 계정이면 유지한다. 스테이징 설정은 별도로 유지한다.
+4. 재배포 후 운영 앱으로 녹음 저장·재생, 자녀 답변 음성 재생, 본인 답변 삭제 또는 테스트 계정 탈퇴를 확인한다.
+   DB 전체 초기화나 질문 삭제는 필요하지 않다.
+
+`us`를 선택하면 업로드·읽기·삭제 클라이언트와 재생 URL 서명기가 모두
+`https://<ACCOUNT_ID>.us.r2.cloudflarestorage.com`을 사용한다. AWS SDK의 region은 `auto`로 유지한다.
+설정이 없으면 기존 기본 주소를 사용하며, 지원하지 않는 관할 값은 시작 시 검증 오류로 거절한다.
+
+버킷·관할 설정 변경은 기존 파일을 자동으로 옮기지 않는다. DB가 파일의 object key만 보관하므로
+기존 운영 파일이 있다면 전환 전에 같은 object key로 이전하고, 삭제 대기 작업과 이전 버킷에 남는 사본도
+확인·정리해야 한다. 기존 파일이 참조되는 동안 이전 버킷을 삭제하지 않는다.
+비공개 설정을 유지하며 `r2.dev`·공개 도메인을 활성화하지 않는다.
+
+객체 저장 관할과 요청 처리·로그 전체의 위치는 구분한다.
+공식 [R2 데이터 위치](https://developers.cloudflare.com/r2/reference/data-location/)와
+[인증 안내](https://developers.cloudflare.com/r2/api/tokens/)를 참고한다.
+
 ## 테스트
+
+### 녹음 정리의 원문 보존
+
+한 문장 이하의 받아쓰기 결과는 LLM에 보내지 않고 그대로 반환한다. 여러 문장은 Responses API의
+구조화 출력으로 원문 문장 번호만 선택하게 하고, 서버가 해당 문장을 원래 순서대로 연결한다.
+모델이 작성한 새 이야기·단어는 정리 글에 넣지 않는다. 범위 밖·중복·역순 번호나 잘못된 형식,
+미완성 응답이면 받아쓰기 원문을 보존한다. 빈 응답·통신 오류는 기존 LLM 실패 처리로 전달한다.
+
+정리 단계에서 내용 추가를 차단하는 것이며 STT의 받아쓰기 정확성을 보장하는 기능은 아니다.
+운영 검증 시 원본 음성·`stt_text`·`summary_text`를 대조하되 원문을 로그에 남기지 않는다.
+변경은 새로 처리하는 녹음부터 적용되고 이미 저장된 정리 글은 자동으로 수정하지 않는다.
+
+공식 [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) 지원 모델을
+사용해야 하며 기본 정리 모델인 `gpt-4o-mini`는 이 형식을 지원한다. 응답 저장은 `store=false`를 유지한다.
+
+### 검사 실행
 
 ```bash
 ./gradlew test
@@ -203,3 +245,29 @@ Operation failed: traceId=..., stage=STT, failureCode=OPENAI_STT_FAILED, provide
 object key·답변 원문·Throwable 전체를 로그에 출력하지 않는다. 일반적인 4xx 업무
 오류는 서버 장애 ERROR 로그로 기록하지 않는다. `UNCLASSIFIED` 등으로 남는 알 수
 없는 오류는 위치·예외 종류로 추가 조사한다. 모든 공급자 오류를 단정할 수는 없다.
+
+
+## 역할별·순차 질문 배포
+
+기존 날짜별 질문과 답변은 보존한다. `QUESTION_SEQUENCE_ENABLED` 기본값은 `false`이며,
+`true`일 때 새 Assignment만 페어링일 기준 회차로 선택한다. 상세 정책은
+[API 계약](../docs/api-contract.md#54-오늘-상태--get-today), 실행 순서는
+[질문 전환 안내](../docs/question-sequence-rollout.md)를 따른다.
+
+출시용 100개 질문은 `scripts/seed-launch-questions.sql`에서 명시적으로 등록한다.
+자동 초기화 seed와 달리 서버 재시작 시 실행하지 않는다. 같은 회차가 이미 있으면
+덮어쓰지 않고 문구가 다른 경우 트랜잭션을 취소한다. 기본 문구는 부모·공통,
+`child_text`는 자녀용이며 공통 질문에서는 `NULL`이다.
+
+
+## 앱 카카오 로그인 nonce
+
+`POST /api/v1/auth/kakao/challenges` → 앱 Kakao SDK에 nonce 전달 →
+`POST /api/v1/auth/kakao`의 idToken + challengeId 전송 순서다.
+Flyway V8은 nonce 해시와 5분 만료 시간을 보관하는 `login_challenges` 테이블을 추가한다.
+별도 Redis·비밀키·새 환경변수는 필요하지 않다. nonce와 ID token은 로그에 남기지 않는다.
+서명 검증 완료 후 DB 조건부 삭제가 1건인 요청만 성공하므로 다중 서버에서도 재사용을 차단한다.
+만료 데이터는 매분 정리한다. 운영 공개 API의 트래픽 제한은 별도 게이트웨이 운영 항목이다.
+
+구버전 앱의 challenge 없는 로그인은 실패하므로 아래 안내 순서로 동시 배포해야 한다.
+[로그인 보안 보강 배포 안내](../docs/mobile-login-nonce-rollout.md)

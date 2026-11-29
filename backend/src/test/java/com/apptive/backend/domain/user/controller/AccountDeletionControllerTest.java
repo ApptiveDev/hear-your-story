@@ -63,6 +63,8 @@ import com.apptive.backend.infra.storage.RecordingStorage;
 @SpringBootTest
 @AutoConfigureMockMvc
 class AccountDeletionControllerTest {
+	@Autowired
+	private com.apptive.backend.domain.auth.service.LoginChallengeService challenges;
 
 	private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-11-14T12:00:00+09:00");
 
@@ -215,11 +217,13 @@ class AccountDeletionControllerTest {
 	void kakaoLoginIsBlockedUntilDeletionTasksComplete() throws Exception {
 		mockMvc.perform(delete("/api/v1/users/me").header("Authorization", bearer(parent)))
 		    .andExpect(status().isAccepted());
-		when(kakaoIdTokenVerifier.verify("deleting-id-token")).thenReturn(new KakaoIdentity("kakao-parent"));
+		var challenge = challenges.issue();
+		when(kakaoIdTokenVerifier.verify("deleting-id-token"))
+		    .thenReturn(new KakaoIdentity("kakao-parent", challenge.nonce()));
 
 		mockMvc.perform(post("/api/v1/auth/kakao").contentType(MediaType.APPLICATION_JSON).content("""
-		    {"idToken":"deleting-id-token"}
-		    """)).andExpect(status().isConflict())
+		    {"idToken":"deleting-id-token","challengeId":"%s"}
+		    """.formatted(challenge.challengeId()))).andExpect(status().isConflict())
 		    .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DELETION_IN_PROGRESS"));
 	}
 
@@ -233,7 +237,8 @@ class AccountDeletionControllerTest {
 		    {
 		      "name":"재가입 부모",
 		      "role":"PARENT",
-		      "registrationToken":"%s"
+		      "registrationToken":"%s",
+		      "age14OrOlderConfirmed":true
 		    }
 		    """.formatted(registrationToken))).andExpect(status().isConflict())
 		    .andExpect(jsonPath("$.errorCode").value("ACCOUNT_DELETION_IN_PROGRESS"));

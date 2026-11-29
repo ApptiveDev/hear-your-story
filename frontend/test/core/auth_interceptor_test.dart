@@ -91,6 +91,23 @@ void main() {
     fail('요청이 실패해야 한다');
   }
 
+  test('공개 로그인 401은 토큰 첨부·갱신·재전송·세션 만료를 유발하지 않는다', () async {
+    start(onApi: (_) async => (401, {'errorCode': 'KAKAO_ID_TOKEN_INVALID'}));
+    await expectLater(
+      dio.post<dynamic>(
+        '/auth/kakao',
+        options: Options(extra: {'auth.public': true}),
+      ),
+      throwsA(isA<DioException>()),
+    );
+    expect(server.count('/auth/kakao'), 1);
+    expect(server.count('/auth/refresh'), 0);
+    expect(
+      server.requests.single.headers.containsKey('Authorization'),
+      isFalse,
+    );
+    expect(expired, 0);
+  });
   test('401이면 토큰을 갱신하고 원래 요청을 다시 보낸다', () async {
     start();
 
