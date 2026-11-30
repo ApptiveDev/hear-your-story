@@ -1033,8 +1033,8 @@ access token이 필요하다. 부모와 자녀 모두 본인의 이름만 변경
 
 앱의 `DELETE /api/v1/users/me` JSON 계약은 유지한다. 아래는 Flutter에서 호출하지 않는
 브라우저 전용 HTML 계약이며 `/api/v1` 접두어가 없다.
-[API Issue #105](https://github.com/ApptiveDev/hear-your-story/issues/105)와
-`docs/web-account-deletion-api-proposal.md`에 기록했다. 코드 검토·자동 검증과 실제 운영 활성화를 구분한다.
+[API Issue #105](https://github.com/ApptiveDev/hear-your-story/issues/105)에 구현 배경을 기록했다.
+활성화·실환경 검증은 [웹 계정 삭제 운영 절차](account-deletion-operations.md)를 따른다. 코드 검토·자동 검증과 실제 운영 활성화를 구분한다.
 카카오 콘솔·서버 설정과 실계정 QA를 마친 환경에서만 활성화한다.
 
 | 경로 | 인증·동작 | 응답 |
