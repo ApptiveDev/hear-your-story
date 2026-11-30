@@ -271,3 +271,31 @@ Flyway V8은 nonce 해시와 5분 만료 시간을 보관하는 `login_challenge
 
 구버전 앱의 challenge 없는 로그인은 실패하므로 아래 안내 순서로 동시 배포해야 한다.
 [로그인 보안 보강 배포 안내](../docs/mobile-login-nonce-rollout.md)
+
+## Sentry 오류 추적
+
+Sentry Java SDK로 기존 FailureLogger에서 처리하는 HTTP 5xx, R2·STT·TTS 처리 실패,
+파일 삭제 재시도 실패를 수집한다. DSN이 비어 있으면 전송하지 않는다.
+자동 요청·로그 수집 대신 기존 처리 경계에서 한 번씩 전송한다.
+
+| 환경변수 | 설정 |
+|---|---|
+| SENTRY_DSN | 해당 Sentry 프로젝트 DSN. Railway 환경변수에만 저장 |
+| SENTRY_ENVIRONMENT | staging 또는 production. 기본 local |
+| SENTRY_RELEASE | 배포 식별자. 미설정 시 RAILWAY_GIT_COMMIT_SHA, 없으면 unknown |
+| SENTRY_TEST_EVENT_ENABLED | 기본 false. staging에서 true인 경우 서버 준비 완료 시 테스트 오류 1건 전송 |
+
+개인정보 추가 수집은 코드에서 항상 false로 고정한다. 기존에 추가한
+SENTRY_SEND_DEFAULT_PII 변수는 필요하지 않다.
+전송 항목은 예외 클래스, 애플리케이션 파일·함수·줄 번호, stage, failureCode, traceId,
+환경과 배포 식별자다. 예외 메시지·cause 원문, 사용자, HTTP 요청, breadcrumb, extra는 전송 전에 제거한다.
+호출 스택은 원인 조사에 쓰고 traceId는 Railway 로그와 대조한다.
+SDK 초기화 전의 서버 시작 실패는 Railway 배포 로그에서 확인한다.
+
+스테이징에 배포한 뒤 SENTRY_TEST_EVENT_ENABLED=true로 재배포하고 Sentry Issues에서
+SENTRY_TEST_EVENT 태그, staging 환경, 배포 커밋과 개인정보 포함 여부를 확인한다.
+수신 확인 후 변수를 false로 복구한다. true인 동안 재시작할 때마다 한 건씩 발생한다.
+production 환경에서는 이 테스트 옵션이 동작하지 않는다. 의도적으로 장애를 일으키는 공개 API는 추가하지 않는다.
+
+운영 적용 전 수집 항목·저장 지역에 맞춰 개인정보처리방침과 스토어 신고를 갱신한다.
+운영의 DSN·환경 설정 후 배포하며, Flutter SDK 연동과 APK 업데이트는 별도 작업이다.

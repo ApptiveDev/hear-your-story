@@ -20,6 +20,7 @@ repositories {
 }
 
 dependencies {
+	implementation 'io.sentry:sentry:8.66.0'
 	implementation platform('software.amazon.awssdk:bom:2.25.60')
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-security'
