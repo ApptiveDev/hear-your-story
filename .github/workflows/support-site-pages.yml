@@ -1,0 +1,65 @@
+name: Support Site Pages
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "support-site/**"
+      - "frontend/lib/features/account/domain/legal_documents.dart"
+      - ".github/workflows/support-site-pages.yml"
+  push:
+    branches: [main]
+    paths:
+      - "support-site/**"
+      - "frontend/lib/features/account/domain/legal_documents.dart"
+      - ".github/workflows/support-site-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Support Site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: "3.13.4"
+
+      - name: Build support pages from app documents
+        run: dart run support-site/build.dart
+
+      - name: Upload only generated support pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: support-site/dist
+
+  deploy:
+    name: Deploy Support Site
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: support-site-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Deploy support pages
+        id: deployment
+        uses: actions/deploy-pages@v4
