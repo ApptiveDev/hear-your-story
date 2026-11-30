@@ -41,13 +41,24 @@ URL 연결만으로 서버 기능이 활성화되지는 않는다.
 - `docs/account-deletion-operations.md`에 따라 카카오 콘솔·백엔드 변수를 설정하고 부모·자녀 웹 삭제를 실환경 검증.
 - 공개 주소를 모바일·시크릿 창에서 로그인 없이 열어 확인.
 
-## GitHub Pages 배포 준비
+## GitHub Pages 배포
 
-현재 자동 공개 workflow는 없다. main 병합과 실제 사이트 공개는 별도 작업이다.
-팀이 공개를 승인한 뒤 저장소 Settings → Pages에서 GitHub Actions를 선택한다.
-배포 workflow는 Dart로 위 생성 명령을 실행하고 `support-site/dist`만 Pages artifact로 업로드해 배포하도록 추가한다.
+1. 저장소 Settings → Pages → Build and deployment → Source에서 **GitHub Actions**를 선택한다. Custom domain은 비워 둔다.
+2. `.github/workflows/support-site-pages.yml`을 main에 병합한다.
+3. Actions → **Support Site Pages**에서 Build Support Site와 Deploy Support Site의 성공을 확인한다.
+4. 아래 공개 주소를 모바일·시크릿 창에서 확인한 뒤 스토어 콘솔에 등록한다.
+
+- 메인: https://apptivedev.github.io/hear-your-story/
+- 개인정보 처리방침: https://apptivedev.github.io/hear-your-story/privacy.html
+- 계정 삭제 안내: https://apptivedev.github.io/hear-your-story/deletion.html
+
+workflow는 지원 페이지·앱의 처리방침·workflow 자체가 main에서 변경되면 자동으로 생성·배포한다.
+PR에서는 생성만 검증하며 공개하지 않는다. 필요하면 Actions → Support Site Pages → Run workflow에서 main을 선택해 다시 배포할 수 있다.
+게시 대상은 `support-site/dist`뿐이며 백엔드/Railway 환경변수·DB는 연결하지 않는다.
+웹 카카오 삭제 경로는 기본으로 연결하지 않는다. 별도 설정·실계정 QA 후 위 생성 명령과 workflow에 검증된 `--deletion-url`을 함께 반영한다.
+
 저장소가 공개인지·GitHub Pages 사용이 가능한 요금제인지와 Settings 권한을 확인한다.
-조직 저장소의 권한이 없으면 소유자에게 설정을 요청한다. 백엔드/Railway 환경변수·DB는 연결하지 않는다.
-기본 주소가 확정되면 개인정보 처리방침 URL과 삭제 요청 URL을 각각 스토어 콘솔에 등록한다.
+조직 저장소의 권한이 없으면 소유자에게 설정을 요청한다.
+Pages의 `github-pages` 배포 환경에 승인 규칙이 있다면 승인해야 공개된다. 공개까지 몇 분 걸릴 수 있다.
 
 공개된 정적 파일에는 실제 삭제 요청·계정 ID·처리 기록·비밀값을 절대 넣지 않는다.
