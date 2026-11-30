@@ -7,6 +7,8 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.web.client.RestClientResponseException;
 
+import com.apptive.backend.infra.monitoring.SentryFailureReporter;
+
 /** 처리 경계에서 한 번 호출한다. Throwable 자체를 로거에 넘기면 민감한 메시지가 노출될 수 있다. */
 public final class FailureLogger {
 	private static final Logger log = LoggerFactory.getLogger(FailureLogger.class);
@@ -36,6 +38,7 @@ public final class FailureLogger {
 				break;
 			}
 		}
+		SentryFailureReporter.capture(stage, failureCode, traceId, exception);
 		log.error(
 		    "Operation failed: traceId={}, stage={}, failureCode={}, provider={}, operation={}, httpStatus={}, providerCode={}, reason={}, causeType={}, location={}",
 		    traceId, stage, failureCode, dependency == null ? "unknown" : dependency.provider(),
