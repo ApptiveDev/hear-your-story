@@ -34,6 +34,8 @@ class _RecordingPageState extends ConsumerState<RecordingPage>
   bool _allowLeave = false;
   bool _askingLeave = false;
   bool _redirecting = false;
+  bool _askingMicrophonePermission = false;
+  bool _microphoneNoticeConfirmed = false;
 
   @override
   void initState() {
@@ -73,6 +75,46 @@ class _RecordingPageState extends ConsumerState<RecordingPage>
   }
 
   Future<void> _start() async {
+    if (_askingMicrophonePermission || !_controller.canStart) return;
+    _askingMicrophonePermission = true;
+    try {
+      // 시스템 마이크 권한 요청보다 먼저 사용 목적과 거부 시 제한을 알린다.
+      // 한 번 확인한 동안에는 재녹음 때 같은 안내를 반복하지 않는다.
+      if (!_microphoneNoticeConfirmed) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('마이크 접근 권한 안내'),
+            content: const Text(
+              '선택적 접근 권한: 마이크\\n\\n'
+              '음성 답변을 녹음하고 글로 변환하기 위해 사용해요.\\n\\n'
+              '허용하지 않으면 음성 녹음 기능을 사용할 수 없지만, '
+              '다른 기능은 계속 이용할 수 있어요.\\n\\n'
+              '계속하면 휴대폰의 마이크 권한 허용 창이 나타날 수 있어요.',
+              style: AppText.bodyM,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('취소'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('확인하고 계속하기'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+        _microphoneNoticeConfirmed = true;
+      }
+      await _startAfterNotice();
+    } finally {
+      _askingMicrophonePermission = false;
+    }
+  }
+
+  Future<void> _startAfterNotice() async {
     await _audioKey.currentState?.pause();
     if (!mounted) return;
     if (_controller.hasDraft) {

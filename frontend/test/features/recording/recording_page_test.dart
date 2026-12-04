@@ -38,8 +38,71 @@ void main() {
     await tester.ensureVisible(find.byTooltip('녹음 시작'));
     await tester.tap(find.byTooltip('녹음 시작'));
     await tester.pumpAndSettle();
+    expect(find.text('마이크 접근 권한 안내'), findsOneWidget);
+    expect(recorder.starts, 0);
+    await tester.tap(find.text('확인하고 계속하기'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('마이크 권한이 필요해요'), findsOneWidget);
     expect(find.byTooltip('녹음 시작'), findsOneWidget); // 다시 누를 수 있다
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('마이크 사전 안내에서 취소하면 시스템 권한 확인과 녹음을 시작하지 않는다', (tester) async {
+    usePhoneSize(tester);
+    final recorder = FakeRecorder();
+    final controller = RecordingController(
+      args: args,
+      repository: FakeRecordingRepository(),
+      recorder: recorder,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: RecordingPage(args: args, controller: controller),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('녹음 시작'));
+    await tester.pumpAndSettle();
+    expect(find.text('마이크 접근 권한 안내'), findsOneWidget);
+    expect(find.textContaining('음성 답변을 녹음하고 글로 변환'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(controller.phase, RecordingPhase.idle);
+    expect(recorder.starts, 0);
+    expect(find.byTooltip('녹음 시작'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('안내 확인 후에만 녹음하며 같은 화면 재녹음 시 안내를 반복하지 않는다', (tester) async {
+    usePhoneSize(tester);
+    final recorder = FakeRecorder();
+    final controller = RecordingController(
+      args: args,
+      repository: FakeRecordingRepository(),
+      recorder: recorder,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: RecordingPage(args: args, controller: controller),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('녹음 시작'));
+    await tester.pumpAndSettle();
+    expect(recorder.starts, 0);
+    await tester.tap(find.text('확인하고 계속하기'));
+    await tester.pump();
+    expect(recorder.starts, 1);
+    await controller.stop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다시 녹음'));
+    await tester.pumpAndSettle();
+    expect(find.text('마이크 접근 권한 안내'), findsNothing);
+    expect(find.text('아직 보내지 않은 녹음은 지워져요.'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -303,6 +366,8 @@ void main() {
     await tester.ensureVisible(find.text('다시 녹음'));
     await tester.tap(find.text('다시 녹음'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('확인하고 계속하기'));
+    await tester.pumpAndSettle();
     expect(find.text('아직 보내지 않은 녹음은 지워져요.'), findsOneWidget);
     await tester.tap(find.text('계속 보관'));
     await tester.pumpAndSettle();
@@ -385,6 +450,8 @@ void main() {
       expect(find.text('이야기가 저장됐어요'), findsOneWidget);
 
       await tester.tap(find.text('다시 녹음하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('확인하고 계속하기'));
       await tester.pump();
       await tester.pump();
       expect(find.text('녹음하고 있어요'), findsOneWidget);
@@ -397,6 +464,8 @@ void main() {
       await pumpSent(tester, recorder: FakeRecorder()..permission = false);
 
       await tester.tap(find.text('다시 녹음하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('확인하고 계속하기'));
       await tester.pump();
       await tester.pump();
 
