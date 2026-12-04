@@ -86,10 +86,10 @@ class _RecordingPageState extends ConsumerState<RecordingPage>
           builder: (context) => AlertDialog(
             title: const Text('마이크 접근 권한 안내'),
             content: const Text(
-              '선택적 접근 권한: 마이크\\n\\n'
-              '음성 답변을 녹음하고 글로 변환하기 위해 사용해요.\\n\\n'
+              '선택적 접근 권한: 마이크\n\n'
+              '음성 답변을 녹음하고 글로 변환하기 위해 사용해요.\n\n'
               '허용하지 않으면 음성 녹음 기능을 사용할 수 없지만, '
-              '다른 기능은 계속 이용할 수 있어요.\\n\\n'
+              '다른 기능은 계속 이용할 수 있어요.\n\n'
               '계속하면 휴대폰의 마이크 권한 허용 창이 나타날 수 있어요.',
               style: AppText.bodyM,
             ),

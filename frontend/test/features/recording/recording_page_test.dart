@@ -67,6 +67,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('마이크 접근 권한 안내'), findsOneWidget);
     expect(find.textContaining('음성 답변을 녹음하고 글로 변환'), findsOneWidget);
+    final notice = tester
+        .widget<Text>(find.textContaining('선택적 접근 권한: 마이크'))
+        .data!;
+    expect(notice, isNot(contains(r'\n')));
+    expect(notice, contains('마이크\n\n음성 답변'));
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(controller.phase, RecordingPhase.idle);
