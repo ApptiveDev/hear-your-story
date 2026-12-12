@@ -273,6 +273,43 @@ STT/LLM이 실패해도 원본 음성은 보존한다. 공개 정책상 상대�
 }
 ```
 
+#### 운영 배포 준비 상태 — `GET /actuator/health/readiness`
+
+[API Issue #122](https://github.com/ApptiveDev/hear-your-story/issues/122)에서 관리한다.
+운영용 추가 구현이며 프론트엔드·백엔드 담당자 확인과 실제 Railway 적용은 별도다.
+이 경로에는 `/api/v1` 접두어가 없다. Flutter에서 호출하지 않으므로 앱 DTO·모델·Mock은
+변경하지 않는다. 기존 `GET /api/v1/health`의 응답은 유지한다.
+
+Railway가 새 배포로 트래픽을 전환하기 전에 호출한다. `GET`만 인증 없이 허용하며
+애플리케이션의 `readinessState`와 DB 연결(`db`)을 함께 검사한다.
+공급자 API(OpenAI·R2)는 이 검사에서 호출하지 않는다.
+
+요청 수신 준비 완료 및 DB 정상 — `200 OK`:
+
+```json
+{"status":"UP"}
+```
+
+DB 연결 실패 — `503 Service Unavailable`:
+
+```json
+{"status":"DOWN"}
+```
+
+요청 수신 거부 상태 — `503 Service Unavailable`:
+
+```json
+{"status":"OUT_OF_SERVICE"}
+```
+
+두 상태가 동시에 발생하면 `DOWN`이 우선한다. 위 응답은 Actuator 상태 응답이므로
+2.3의 업무 API 공통 에러 형식을 사용하지 않는다. DB 정보·예외·구성요소 상세는
+인증 여부와 관계없이 반환하지 않는다. 다른 `/actuator` 경로는 일반 앱 사용자에게도
+접근을 허용하지 않는다. 애플리케이션이 아직 HTTP 요청을 받을 수 없는 시작 단계에는
+응답 자체가 없을 수 있다.
+
+배포 순서와 Railway 설정은 [백엔드 운영 안내](../backend/README.md#railway-배포-준비-상태)를 따른다.
+
 ### 5.1 카카오 가입 완료 — `POST /users`
 
 `POST /auth/kakao`가 `REGISTRATION_REQUIRED`를 반환한 사용자만 호출한다.
@@ -1102,6 +1139,7 @@ frontend/
 
 | 날짜 | 버전 | 변경 내용 |
 |---|---|---|
+| 2026-12-12 | 운영 readiness 추가 구현안 | #122: Actuator readiness에 요청 수신 상태·DB 검사 추가, 상태만 공개, 기존 모바일 계약 유지. 담당자 확인·Railway 적용 전 |
 | 2026-11-29 | v0.11 | #108/#109 가입 연령 확인 프론트·백엔드 연동 확정, #105/#107 웹 탈퇴 HTML 구현 계약·기본 비활성화 및 활성화 전 QA 구분 |
 | 2026-11-28 | v0.7 웹 추가 구현안 | 앱 밖 카카오 본인 확인·명시적 삭제 HTML 경로 추가. 모바일 JSON 유지, 담당자 확인·실환경 QA 전 |
 | 2026-11-28 | v0.8 가입 연령 추가 구현안 | #108: 가입 요청의 만 14세 이상 필수 자기 확인 추가. 미확인 가입 서버 거절, 프론트 동기화·담당자 확인 전 |
