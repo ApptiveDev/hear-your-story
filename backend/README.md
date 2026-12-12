@@ -75,6 +75,36 @@ Spring Boot는 `.env`를 자동으로 읽지 않는다. IntelliJ로 실행한다
 적용하고 Hibernate는 결과 스키마를 검증만 한다. 테이블이나 컬럼을 변경할 때는 이미
 적용된 파일을 수정하지 말고 다음 버전의 `V{번호}__설명.sql`을 추가한다.
 
+### Railway 배포 준비 상태
+
+Actuator의 `readinessState`와 `db`로 새 배포가 요청을 받을 준비가 되었는지 확인한다.
+의존성은 `spring-boot-starter-actuator`, 설정은 `application.yaml`의 `management`에 있다.
+응답·인증 계약은 [API 계약 5.0](../docs/api-contract.md#50-서버-상태--get-health)을 따른다.
+기존 `/api/v1/health`는 유지하며 readiness와 달리 DB 연결을 검사하지 않는다.
+
+적용 순서:
+
+1. CI·사람 리뷰와 API Issue #122의 담당자 확인 후 코드를 배포한다.
+   첫 배포는 기존 Railway Healthcheck Path(`/api/v1/health`)로 진행한다.
+2. 배포된 주소에서 `GET /actuator/health/readiness`의 준비 완료 응답을 확인한다.
+3. Railway 백엔드 서비스의 Settings → Deploy → Healthcheck Path를
+   `/actuator/health/readiness`로 변경하고 설정을 적용한다. Timeout은 우선 기존 300초를 유지한다.
+4. 다음 배포에서 readiness 성공 후 새 버전으로 트래픽이 전환되는지 확인한다.
+   새 코드가 배포되기 전에 경로부터 변경하지 않는다.
+
+readiness는 애플리케이션과 동일한 `PORT`를 사용한다. 토큰이 필요하지 않으며 다른
+Actuator 경로는 일반 앱 사용자도 접근할 수 없다. health 외 endpoint는 활성화하지 않고
+상세 정보와 endpoint 탐색 링크도 노출하지 않는다. OpenAI·R2를 readiness에서 호출하지 않는다.
+DB 장애 시 readiness는 실패하지만, DB를 재시작하거나 복구하는 기능은 아니다.
+
+Railway Healthcheck는 배포 전환용이며 배포 이후의 지속적인 장애 감시를 대신하지 않는다.
+이번 설정만으로 무중단 배포 전체가 검증된 것은 아니다. Overlap·Draining, 비동기 음성 작업의
+종료·복구, DB 변경 호환성과 배포 중 연속 요청은 별도로 확인한다.
+백엔드 서비스 자체에 Volume이 있으면 Railway의 배포 중단 제한을 확인해야 한다.
+
+참고: [Railway Healthchecks](https://docs.railway.com/deployments/healthchecks),
+[Spring Boot readiness](https://docs.spring.io/spring-boot/3.5/reference/actuator/endpoints.html#actuator.endpoints.kubernetes-probes).
+
 ### 실제 음성 처리 활성화
 
 기본 설정은 로컬 파일 저장과 Mock STT·LLM을 사용한다. R2와 OpenAI를 실제로
