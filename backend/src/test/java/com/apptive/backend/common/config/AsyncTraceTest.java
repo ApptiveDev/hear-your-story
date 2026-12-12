@@ -1,6 +1,7 @@
 package com.apptive.backend.common.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import java.util.concurrent.TimeUnit;
 
@@ -11,11 +12,13 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import com.apptive.backend.common.web.TraceIdFilter;
+import com.apptive.backend.infra.storage.RecordingStorage;
 
 class AsyncTraceTest {
 	@Test
 	void propagatesHttpTraceAndClearsContextAfterRequestAndTask() throws Exception {
-		var executor = (ThreadPoolTaskExecutor) new AsyncConfig().recordingTaskExecutor();
+		ThreadPoolTaskExecutor executor = new AsyncConfig().recordingTaskExecutor(mock(RecordingStorage.class));
+		executor.initialize();
 		// 하나의 스레드를 재사용해서 작업 사이 MDC 누출을 확인한다.
 		executor.setCorePoolSize(1);
 		executor.setMaxPoolSize(1);

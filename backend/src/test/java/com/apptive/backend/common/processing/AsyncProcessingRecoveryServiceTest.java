@@ -21,6 +21,7 @@ import com.apptive.backend.domain.answer.entity.ChildAnswer;
 import com.apptive.backend.domain.answer.entity.TtsStatus;
 import com.apptive.backend.domain.answer.repository.ChildAnswerRepository;
 import com.apptive.backend.domain.answer.service.AnswerTtsProcessor;
+import com.apptive.backend.domain.answer.service.AnswerTtsStatusService;
 import com.apptive.backend.domain.answer.service.ChildAnswerSavedEvent;
 import com.apptive.backend.domain.assignment.entity.Assignment;
 import com.apptive.backend.domain.assignment.repository.AssignmentRepository;
@@ -32,6 +33,7 @@ import com.apptive.backend.domain.recording.entity.ProcessingStatus;
 import com.apptive.backend.domain.recording.entity.Recording;
 import com.apptive.backend.domain.recording.repository.RecordingRepository;
 import com.apptive.backend.domain.recording.service.RecordingProcessor;
+import com.apptive.backend.domain.recording.service.RecordingStatusService;
 import com.apptive.backend.domain.recording.service.RecordingUploadedEvent;
 import com.apptive.backend.domain.user.entity.Role;
 import com.apptive.backend.domain.user.entity.User;
@@ -72,6 +74,12 @@ class AsyncProcessingRecoveryServiceTest {
 
 	@Autowired
 	private Clock clock;
+
+	@Autowired
+	private RecordingStatusService recordingStatusService;
+
+	@Autowired
+	private AnswerTtsStatusService answerTtsStatusService;
 
 	@MockitoBean
 	private RecordingProcessor recordingProcessor;
@@ -141,6 +149,63 @@ class AsyncProcessingRecoveryServiceTest {
 		    .anyMatch(event -> event.answerId().equals(staleAnswer.getId())
 		        && event.ttsVersion().equals(recoveredAnswer.getTtsVersion())))
 		    .isTrue();
+	}
+
+	@Test
+	void recoveredWorkRejectsOldResultsAndCanFinishWithNewVersions() {
+		OffsetDateTime staleTime = OffsetDateTime.now(clock).minusMinutes(5);
+		Assignment assignment = assignmentRepository.findById(STALE_ASSIGNMENT_ID).orElseThrow();
+		recordingRepository.save(recording("rec_recovery_resume", assignment, "recording-old", staleTime));
+		childAnswerRepository.save(answer("ans_recovery_resume", assignment, "tts-old", staleTime));
+
+		assertThat(recoveryService.recoverStale()).isEqualTo(new ProcessingRecoveryResult(1, 1));
+		String recordingVersion = recordingRepository.findById("rec_recovery_resume").orElseThrow()
+		    .getProcessingVersion();
+		String ttsVersion = childAnswerRepository.findById("ans_recovery_resume").orElseThrow().getTtsVersion();
+
+		// 종료 중이던 구버전 서버가 뒤늦게 결과나 실패를 기록해도 새 작업을 변경하지 않는다.
+		assertThat(recordingStatusService.markReady("rec_recovery_resume", "recording-old", "old result")).isFalse();
+		recordingStatusService.markFailed("rec_recovery_resume", "recording-old", "STT", "OLD_FAILURE");
+		assertThat(answerTtsStatusService.markReady("ans_recovery_resume", "tts-old", "old-key").accepted()).isFalse();
+		answerTtsStatusService.markFailed("ans_recovery_resume", "tts-old");
+		assertThat(recordingRepository.findById("rec_recovery_resume").orElseThrow().getProcessingStatus())
+		    .isEqualTo(ProcessingStatus.UPLOADED);
+		assertThat(childAnswerRepository.findById("ans_recovery_resume").orElseThrow().getTtsStatus())
+		    .isEqualTo(TtsStatus.PROCESSING);
+
+		assertThat(recordingStatusService.markSttProcessing("rec_recovery_resume", recordingVersion)).isTrue();
+		assertThat(recordingStatusService.markSttDone("rec_recovery_resume", recordingVersion, "transcript")).isTrue();
+		assertThat(recordingStatusService.markLlmProcessing("rec_recovery_resume", recordingVersion)).isTrue();
+		assertThat(recordingStatusService.markReady("rec_recovery_resume", recordingVersion, "new result")).isTrue();
+		assertThat(answerTtsStatusService.markReady("ans_recovery_resume", ttsVersion, "new-key").accepted()).isTrue();
+		assertThat(recordingRepository.findById("rec_recovery_resume").orElseThrow().getSummaryText())
+		    .isEqualTo("new result");
+		assertThat(childAnswerRepository.findById("ans_recovery_resume").orElseThrow().getTtsObjectKey())
+		    .isEqualTo("new-key");
+		assertThat(recoveryService.recoverStale()).isEqualTo(new ProcessingRecoveryResult(0, 0));
+	}
+
+	@Test
+	void completedAndFailedWorkIsNotAutomaticallyRetried() {
+		OffsetDateTime staleTime = OffsetDateTime.now(clock).minusMinutes(5);
+		Assignment completed = assignmentRepository.findById(STALE_ASSIGNMENT_ID).orElseThrow();
+		Assignment failed = assignmentRepository.findById(FRESH_ASSIGNMENT_ID).orElseThrow();
+		Recording readyRecording = recording("rec_recovery_ready", completed, "ready-version", staleTime);
+		readyRecording.markReady("completed result", staleTime);
+		Recording failedRecording = recording("rec_recovery_failed", failed, "failed-version", staleTime);
+		failedRecording.markFailed("STT", "PROVIDER_FAILURE", "failure", staleTime);
+		recordingRepository.saveAll(List.of(readyRecording, failedRecording));
+		ChildAnswer readyAnswer = answer("ans_recovery_ready", completed, "ready-tts", staleTime);
+		readyAnswer.markTtsReady("ready-key", staleTime);
+		ChildAnswer failedAnswer = answer("ans_recovery_failed", failed, "failed-tts", staleTime);
+		failedAnswer.markTtsFailed("failure", staleTime);
+		childAnswerRepository.saveAll(List.of(readyAnswer, failedAnswer));
+
+		assertThat(recoveryService.recoverStale()).isEqualTo(new ProcessingRecoveryResult(0, 0));
+		assertThat(recordingRepository.findById("rec_recovery_ready").orElseThrow().getProcessingVersion())
+		    .isEqualTo("ready-version");
+		assertThat(childAnswerRepository.findById("ans_recovery_failed").orElseThrow().getTtsVersion())
+		    .isEqualTo("failed-tts");
 	}
 
 	private Recording recording(String id, Assignment assignment, String version, OffsetDateTime updatedAt) {

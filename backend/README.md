@@ -98,12 +98,47 @@ Actuator 경로는 일반 앱 사용자도 접근할 수 없다. health 외 endp
 DB 장애 시 readiness는 실패하지만, DB를 재시작하거나 복구하는 기능은 아니다.
 
 Railway Healthcheck는 배포 전환용이며 배포 이후의 지속적인 장애 감시를 대신하지 않는다.
-이번 설정만으로 무중단 배포 전체가 검증된 것은 아니다. Overlap·Draining, 비동기 음성 작업의
-종료·복구, DB 변경 호환성과 배포 중 연속 요청은 별도로 확인한다.
+이번 설정만으로 무중단 배포 전체가 검증된 것은 아니다. 아래 종료 대기와 별개로
+DB 변경 호환성, 실제 Railway 배포 중 연속 요청·음성 작업은 staging에서 확인한다.
 백엔드 서비스 자체에 Volume이 있으면 Railway의 배포 중단 제한을 확인해야 한다.
 
 참고: [Railway Healthchecks](https://docs.railway.com/deployments/healthchecks),
 [Spring Boot readiness](https://docs.spring.io/spring-boot/3.5/reference/actuator/endpoints.html#actuator.endpoints.kubernetes-probes).
+
+### 배포 중 비동기 음성 작업 종료·복구
+
+`AsyncConfig`의 `recordingTaskExecutor`는 종료 시 실행 중 작업을 즉시 interrupt하지 않고
+큐에 들어온 작업도 처리하며 최대 20초 기다린다. `entityManagerFactory`에 대한 명시적
+의존성과 `RecordingStorage` 주입을 두어 이 대기 중에는 JPA·DB 연결과 R2 클라이언트가
+먼저 종료되지 않도록 한다.
+Spring이 executor를 초기화하므로 `@Bean` 메서드에서 수동으로 초기화하지 않는다.
+
+Railway 백엔드 서비스의 초기 운영 설정은 다음과 같다.
+
+| 변수 | 값 | 목적 |
+|---|---|---|
+| `RAILWAY_DEPLOYMENT_OVERLAP_SECONDS` | `10` | 새 배포 활성화 후 이전 배포 유지 |
+| `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `60` | SIGTERM 이후 강제 종료까지 최대 대기 |
+| `SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE` | `30s` | 웹 요청 등 Spring 종료 단계별 최대 대기 |
+
+웹 요청 종료 대기 30초와 음성 executor 대기 20초를 기준으로 60초 안에 여유를 둔
+초기값이다. Spring의 시간은 **단계별** 제한이므로 전체 프로세스 종료가 50초 내에
+완료된다고 보장하지 않는다. 다른 종료 단계가 추가되면 실제 종료 시간을 재측정한다.
+executor의 20초는 작업마다가 아니라 전체 큐와 실행 중 작업에 대한 합산 대기 시간이다.
+20초가 지나면 Spring은 나머지 종료 절차를 진행하며, executor가 작업 완료를 보장하거나
+미완료 작업을 강제로 중단하는 것은 아니다. Railway는 Draining 한도에서 강제 종료할 수 있다.
+
+프로세스 종료로 DB에 미완료 상태가 남으면 기존 `AsyncProcessingRecoveryScheduler`가
+마지막 상태 갱신으로부터 기본 5분 지난 작업을 기본 1분 주기로 찾아 다시 실행한다.
+복구는 처리 버전을 교체하므로 이전 버전의 늦은 결과·실패가 새 작업을 덮어쓰지 못한다.
+정상 완료 또는 이미 `FAILED`인 작업은 자동 재처리하지 않는다. 운영에서는
+`PROCESSING_RECOVERY_ENABLED=true`(기본값)가 유지되는지 확인한다.
+
+자동 검증은 컨텍스트 종료 시 실행·대기 작업 완료와 자원 종료 순서, 대기 시간 상한,
+DB 미완료 작업 복구·이전 처리 버전 차단을 확인한다. 외부 OpenAI 호출 자체는 중복될 수
+있으므로 외부 비용까지 exactly-once를 보장하지 않는다. 실제 SIGKILL·네트워크 지연은
+staging에서 음성 처리 중 재배포해 확인한다. 먼저 중단된 작업이 미완료 상태로 남는지,
+기본 5분 유예 이후 복구되어 완료되는지와 새 결과가 유지되는지 확인한다.
 
 ### 실제 음성 처리 활성화
 
