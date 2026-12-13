@@ -5,7 +5,6 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.web.client.RestClientResponseException;
 
 import com.apptive.backend.infra.monitoring.SentryFailureReporter;
 
@@ -17,13 +16,8 @@ public final class FailureLogger {
 
 	public static void error(String stage, String failureCode, Throwable exception) {
 		Throwable root = exception;
-		DependencyException dependency = null;
-		int status = 0;
+		FailureDiagnostics diagnostics = FailureDiagnostics.from(exception);
 		for (int depth = 0; depth < 16; depth++) {
-			if (root instanceof DependencyException value)
-				dependency = value;
-			if (root instanceof RestClientResponseException response)
-				status = response.getStatusCode().value();
 			if (root.getCause() == null || root.getCause() == root)
 				break;
 			root = root.getCause();
@@ -41,10 +35,7 @@ public final class FailureLogger {
 		SentryFailureReporter.capture(stage, failureCode, traceId, exception);
 		log.error(
 		    "Operation failed: traceId={}, stage={}, failureCode={}, provider={}, operation={}, httpStatus={}, providerCode={}, reason={}, causeType={}, location={}",
-		    traceId, stage, failureCode, dependency == null ? "unknown" : dependency.provider(),
-		    dependency == null ? "unknown" : dependency.operation(),
-		    dependency == null ? status : dependency.upstreamStatus(),
-		    dependency == null ? "unknown" : dependency.providerCode(),
-		    dependency == null ? "UNCLASSIFIED" : dependency.reason(), root.getClass().getSimpleName(), location);
+		    traceId, stage, failureCode, diagnostics.provider(), diagnostics.operation(), diagnostics.httpStatus(),
+		    diagnostics.providerCode(), diagnostics.reason(), root.getClass().getSimpleName(), location);
 	}
 }
