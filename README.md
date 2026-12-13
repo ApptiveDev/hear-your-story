@@ -374,6 +374,9 @@ STT나 LLM이 실패하면 자막 없이 원본 음성만 공개하며 안내 �
 **읽는 순서**: 이 README → [`AGENTS.md`](AGENTS.md) → [`docs/api-contract.md`](docs/api-contract.md)
 → 역할에 맞는 [`frontend/AGENTS.md`](frontend/AGENTS.md) 또는 [`backend/AGENTS.md`](backend/AGENTS.md).
 
+운영 알림 수신기는 [`alert-receiver/`](alert-receiver/README.md)에 별도 서비스로 둔다.
+Sentry 알림을 검증하고 안전한 원인 분류를 한국어 Discord 카드로 전달한다.
+
 ---
 
 ## 시작하기

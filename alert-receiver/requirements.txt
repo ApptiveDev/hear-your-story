@@ -1,0 +1,2 @@
+gunicorn==27.0.1
+packaging==26.4
