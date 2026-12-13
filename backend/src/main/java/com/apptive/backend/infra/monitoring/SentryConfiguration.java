@@ -7,6 +7,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
 
+import com.apptive.backend.common.exception.FailureDiagnostics;
 import com.apptive.backend.common.exception.FailureLogger;
 
 import io.sentry.Sentry;
@@ -46,6 +47,9 @@ public class SentryConfiguration {
 		safe.setTag("stage", event.getTag("stage"));
 		safe.setTag("failureCode", event.getTag("failureCode"));
 		safe.setTag("traceId", event.getTag("traceId"));
+		SentryFailureReporter.addDiagnosticTags(safe,
+		    FailureDiagnostics.fromTags(event.getTag("provider"), event.getTag("operation"), event.getTag("httpStatus"),
+		        event.getTag("providerCode"), event.getTag("reason")));
 		safe.setEnvironment(environment);
 		safe.setRelease(release);
 		return safe;

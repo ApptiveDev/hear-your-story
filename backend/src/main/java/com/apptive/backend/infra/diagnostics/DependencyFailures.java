@@ -11,6 +11,7 @@ import javax.net.ssl.SSLException;
 import org.springframework.web.client.RestClientResponseException;
 
 import com.apptive.backend.common.exception.DependencyException;
+import com.apptive.backend.common.exception.FailureDiagnostics;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -18,10 +19,6 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 /** 공급자 응답은 허용된 코드만 추출한다. 메시지·본문·URL·파일명은 진단 정보에 포함하지 않는다. */
 public final class DependencyFailures {
 	private static final ObjectMapper JSON = new ObjectMapper();
-	private static final Set<String> CODES = Set.of("Unauthorized", "InvalidAccessKeyId", "SignatureDoesNotMatch",
-	    "AccessDenied", "NoSuchBucket", "NoSuchKey", "SlowDown", "RequestTimeout", "InternalError", "invalid_api_key",
-	    "insufficient_quota", "rate_limit_exceeded", "model_not_found", "invalid_request_error", "permission_denied",
-	    "server_error");
 
 	private DependencyFailures() {
 	}
@@ -45,7 +42,7 @@ public final class DependencyFailures {
 	}
 
 	private static String allowed(String code) {
-		return CODES.contains(code == null ? "" : code) ? code : "unknown";
+		return FailureDiagnostics.safeProviderCode(code);
 	}
 
 	private static String reason(int status, String code, Throwable cause) {

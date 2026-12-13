@@ -340,7 +340,8 @@ Flyway V8은 nonce 해시와 5분 만료 시간을 보관하는 `login_challenge
 ## Sentry 오류 추적
 
 Sentry Java SDK로 기존 FailureLogger에서 처리하는 HTTP 5xx, R2·STT·TTS 처리 실패,
-파일 삭제 재시도 실패를 수집한다. DSN이 비어 있으면 전송하지 않는다.
+파일 삭제 재시도 실패, 회원 탈퇴 후 삭제·카카오 연결 해제 실패와 백그라운드 배치 실패를
+수집한다. DSN이 비어 있으면 전송하지 않는다.
 자동 요청·로그 수집 대신 기존 처리 경계에서 한 번씩 전송한다.
 
 | 환경변수 | 설정 |
@@ -353,7 +354,42 @@ Sentry Java SDK로 기존 FailureLogger에서 처리하는 HTTP 5xx, R2·STT·TT
 개인정보 추가 수집은 코드에서 항상 false로 고정한다. 기존에 추가한
 SENTRY_SEND_DEFAULT_PII 변수는 필요하지 않다.
 전송 항목은 예외 클래스, 애플리케이션 파일·함수·줄 번호, stage, failureCode, traceId,
-환경과 배포 식별자다. 예외 메시지·cause 원문, 사용자, HTTP 요청, breadcrumb, extra는 전송 전에 제거한다.
+환경과 배포 식별자 및 아래 원인 태그다. 예외 메시지·cause 원문, 사용자, HTTP 요청,
+breadcrumb, extra는 전송 전에 제거한다.
+
+| 태그 | 의미 | 예시 |
+|---|---|---|
+| `provider` | 실패한 외부 연동 또는 저장소 종류 | `OPENAI`, `R2`, `LOCAL`, `KAKAO` |
+| `operation` | 수행하던 연동 작업 | `STT`, `LLM`, `DELETE_AUDIO`, `UNLINK_ACCOUNT` |
+| `httpStatus` | 외부 서비스의 HTTP 응답 상태. 우리 앱에 반환한 상태와 다름 | `401`, `429`, 응답 없거나 모르면 `0` |
+| `providerCode` | 공급자 응답에서 허용한 오류 코드만 추출 | `invalid_api_key`, `insufficient_quota` |
+| `reason` | 서버가 분류한 원인 | `AUTHENTICATION_FAILED`, `QUOTA_EXHAUSTED`, `TIMEOUT` |
+
+`FailureDiagnostics`가 로그·Sentry에 공통으로 쓰는 허용 목록을 관리한다. 이벤트 생성과
+전송 직전 양쪽에서 새 태그 값을 검사한다. 임의의 메시지·URL·파일명은 허용하지 않으며
+분류할 근거가 없으면 `unknown` 또는 `UNCLASSIFIED`로 남긴다. 키·계정 식별자·음성 원문으로
+분류값을 채우지 않는다. `httpStatus=0`은 성공이 아니라 사용 가능한 외부 HTTP 응답 없음이다.
+
+백그라운드 수집 경계:
+
+| `stage` | `failureCode` | 수집 상황 |
+|---|---|---|
+| `ACCOUNT_DELETION` | `ACCOUNT_DELETION_TASK_FAILED` | 파일 삭제·카카오 연결 해제 또는 완료 기록 실패. 기존 재시도 유지 |
+| `ACCOUNT_DELETION` | `ACCOUNT_DELETION_BATCH_FAILED` | 작업 조회·재시도 상태 저장 등 배치 진행 실패 |
+| `ASYNC_RECOVERY` | `ASYNC_RECOVERY_FAILED` | 미완료 음성 작업 복구 배치 실패 |
+| `STORAGE_DELETION_RETRY` | `STORAGE_DELETION_BATCH_FAILED` | 파일 삭제 작업 조회 등 배치 진행 실패 |
+
+개별 실패를 한 번 기록하고, 배치 진행이 실패하면 그 회차를 종료해 다음 스케줄 실행에서
+다시 시도한다. 정상 실행·처리할 작업 없음은 Sentry 오류로 전송하지 않는다.
+탈퇴 작업 실패 후 재시도 상태 저장까지 실패하면 서로 다른 두 실패가 각각 기록된다.
+재시도 횟수·지연·DB 상태와 API 응답은 변경하지 않는다. 장기 정체나 누적 지연 감지는
+이번 수집 범위가 아니며 별도의 기준·점검이 필요하다.
+
+Sentry → Discord 알림 Action의 표시 태그에 `provider,operation,httpStatus,providerCode,reason`을
+추가하면 원인 분류를 알림에서 볼 수 있다. 새 환경변수는 없다. staging·production 규칙을
+분리하고 동일 Issue 재알림 간격은 예를 들어 5분으로 설정한다. 이 간격은 Sentry 저장 건수를
+줄이지 않으며 서로 다른 Issue 전체의 알림 횟수를 제한하지 않는다.
+
 호출 스택은 원인 조사에 쓰고 traceId는 Railway 로그와 대조한다.
 SDK 초기화 전의 서버 시작 실패는 Railway 배포 로그에서 확인한다.
 

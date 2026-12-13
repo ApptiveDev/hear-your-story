@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import com.apptive.backend.common.exception.DependencyException;
+
 import io.sentry.Breadcrumb;
 import io.sentry.Sentry;
 import io.sentry.SentryEvent;
@@ -80,5 +82,50 @@ class SentryFailureReporterTest {
 	@Test
 	void dropsUnapprovedEvents() {
 		assertThat(SentryConfiguration.sanitize(new SentryEvent(), "staging", "commit")).isNull();
+	}
+
+	@Test
+	void preservesSafeDependencyDiagnosticsThroughSanitization() {
+		var error = new RuntimeException("private wrapper", new DependencyException("OPENAI", "STT", 429,
+		    "insufficient_quota", "QUOTA_EXHAUSTED", new RuntimeException("private provider body")));
+		var event = SentryFailureReporter.event("STT", "STT_PROCESSING_FAILED", "trace", error);
+		var safe = SentryConfiguration.sanitize(event, "staging", "commit");
+		assertThat(safe.getTag("provider")).isEqualTo("OPENAI");
+		assertThat(safe.getTag("operation")).isEqualTo("STT");
+		assertThat(safe.getTag("httpStatus")).isEqualTo("429");
+		assertThat(safe.getTag("providerCode")).isEqualTo("insufficient_quota");
+		assertThat(safe.getTag("reason")).isEqualTo("QUOTA_EXHAUSTED");
+		assertThat(safe.getThrowable()).isNull();
+		assertThat(safe.getExceptions().get(0).getValue()).isNull();
+	}
+
+	@Test
+	void arbitraryDependencyValuesAndScopeTagsCannotLeak() {
+		String privateValue = "private answer https://storage.example?token=private";
+		var error = new DependencyException(privateValue, privateValue, 999, privateValue, privateValue, null);
+		var event = SentryFailureReporter.event("HTTP", "INTERNAL_ERROR", "trace", error);
+		assertUnknownDiagnostics(event);
+		for (String key : java.util.List.of("provider", "operation", "httpStatus", "providerCode", "reason")) {
+			event.setTag(key, privateValue);
+		}
+		assertUnknownDiagnostics(SentryConfiguration.sanitize(event, "staging", "commit"));
+	}
+
+	@Test
+	void plainHttpFailureKeepsStatusButDoesNotGuessProviderOrReason() {
+		var error = org.springframework.web.client.HttpClientErrorException
+		    .create(org.springframework.http.HttpStatus.UNAUTHORIZED, "private", null, new byte[0], null);
+		var event = SentryFailureReporter.event("HTTP", "INTERNAL_ERROR", "trace", error);
+		assertThat(event.getTag("httpStatus")).isEqualTo("401");
+		assertThat(event.getTag("provider")).isEqualTo("unknown");
+		assertThat(event.getTag("reason")).isEqualTo("UNCLASSIFIED");
+	}
+
+	private void assertUnknownDiagnostics(SentryEvent event) {
+		assertThat(event.getTag("provider")).isEqualTo("unknown");
+		assertThat(event.getTag("operation")).isEqualTo("unknown");
+		assertThat(event.getTag("httpStatus")).isEqualTo("0");
+		assertThat(event.getTag("providerCode")).isEqualTo("unknown");
+		assertThat(event.getTag("reason")).isEqualTo("UNCLASSIFIED");
 	}
 }

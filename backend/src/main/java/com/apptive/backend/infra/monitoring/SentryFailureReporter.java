@@ -3,6 +3,8 @@ package com.apptive.backend.infra.monitoring;
 import java.util.Arrays;
 import java.util.List;
 
+import com.apptive.backend.common.exception.FailureDiagnostics;
+
 import io.sentry.Sentry;
 import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
@@ -31,6 +33,7 @@ public final class SentryFailureReporter {
 		event.setTag("stage", stage);
 		event.setTag("failureCode", code);
 		event.setTag("traceId", traceId);
+		addDiagnosticTags(event, FailureDiagnostics.from(error));
 		SentryException exception = new SentryException();
 		exception.setType(error.getClass().getSimpleName());
 		exception.setModule(error.getClass().getPackageName());
@@ -50,5 +53,13 @@ public final class SentryFailureReporter {
 		exception.setStacktrace(new SentryStackTrace(frames));
 		event.setExceptions(List.of(exception));
 		return event;
+	}
+
+	static void addDiagnosticTags(SentryEvent event, FailureDiagnostics diagnostics) {
+		event.setTag("provider", diagnostics.provider());
+		event.setTag("operation", diagnostics.operation());
+		event.setTag("httpStatus", Integer.toString(diagnostics.httpStatus()));
+		event.setTag("providerCode", diagnostics.providerCode());
+		event.setTag("reason", diagnostics.reason());
 	}
 }
