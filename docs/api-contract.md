@@ -1099,6 +1099,71 @@ access token이 필요하다. 부모와 자녀 모두 본인의 이름만 변경
 - HTML 전용이므로 기존 Flutter DTO·모델·Mock 변경은 없다. 웹 전용 인증·CSRF·계정 구분·
   삭제·취소·만료·오류 테스트로 검증한다.
 
+### 5.18 독립 알림 수신기 — 운영용 추가 구현안
+
+[API Issue #126](https://github.com/ApptiveDev/hear-your-story/issues/126)에서 관리한다.
+별도 서비스이며 `/api/v1` 접두어가 없다. 담당자 확인·실환경 연결 전이다.
+기존 백엔드 응답과 Flutter DTO·모델·Mock은 변경하지 않는다.
+실행·환경변수·배포는 [수신기 안내](../alert-receiver/README.md)를 따른다.
+
+#### `POST /webhooks/sentry`
+
+Content-Type은 `application/json`이다. Sentry Internal Integration의 Client Secret으로
+원본 바이트에 대한 HMAC-SHA256을 계산해 `Sentry-Hook-Signature`와 비교한다.
+`Sentry-Hook-Resource=event_alert`, `action=triggered`만 처리한다.
+서명이 없는 legacy Webhook Plugin은 지원하지 않는다. 본문은 최대 1MiB다.
+
+입력 예시(실제 식별자·비밀값 아님):
+
+```json
+{
+  "action": "triggered",
+  "data": {
+    "event": {
+      "project": 123,
+      "event_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "issue_id": "456",
+      "tags": [
+        ["environment", "staging"], ["stage", "STT"], ["provider", "OPENAI"],
+        ["operation", "STT"], ["httpStatus", "401"], ["reason", "AUTHENTICATION_FAILED"]
+      ]
+    }
+  }
+}
+```
+
+`project`는 설정한 숫자 project ID와 같아야 한다. `event_id`는 32자리 hex,
+`issue_id`는 1~30자리 숫자다. `tags`는 key/value 쌍 배열 또는 객체를 지원한다.
+배열의 중복 key·잘못된 쌍은 거부한다. 환경은 설정한 staging/production만 받는다.
+태그에 environment가 없으면 event.environment를 사용한다. 원문·요청·사용자·예외 메시지와
+임의 URL은 무시하고 허용된 분류만 저장·전송한다.
+
+응답은 업무 API의 공통 에러 형식 대신 아래 고정 status 객체를 쓴다.
+
+| HTTP | 응답 status | 의미 |
+|---|---|---|
+| 202 | `queued` | 안전한 메시지를 저장함. Discord 전송 완료를 의미하지 않음 |
+| 202 | `duplicate` | 같은 project+event ID가 이미 존재 |
+| 200 | `ignored` | 다른 resource/action/project/environment |
+| 400 | `invalid_payload`, `invalid_length` | 잘못된 JSON·식별자·태그·길이 |
+| 401 | `invalid_signature` | 서명 누락·불일치 |
+| 404 | `not_found` | 없는 경로 |
+| 405 | `method_not_allowed` | webhook에 POST 이외 요청 |
+| 411 | `length_required` | Content-Length 없음 |
+| 413 | `too_large` | 본문 한도 초과 |
+| 415 | `unsupported_media_type` | JSON 이외 Content-Type |
+| 503 | `unavailable` | 저장 실패·큐 포화·전송 worker 사용 불가 |
+
+예: `202 Accepted`는 `{"status":"queued"}`다. 실패 응답에 원문·비밀값을 넣지 않는다.
+외부 Discord 전송은 별도 worker가 최대 5회 시도하며 429의 Retry-After를 반영한다.
+중복 차단은 7일 보관 기간 내에 적용된다. 전송 확인 응답 유실·프로세스 중단에 따른
+중복 메시지는 가능하므로 exactly-once 전송을 보장하지 않는다.
+
+#### `GET /health`
+
+인증 없이 수신기 DB·worker를 점검한다. 정상은 `200 {"status":"UP"}`,
+비정상은 `503 {"status":"DOWN"}`이다. Discord 연결 상태·개별 메시지 전달 완료 점검이 아니다.
+
 ## 6. 프론트 Mock 파일 권장 구조
 
 ```text
@@ -1139,6 +1204,7 @@ frontend/
 
 | 날짜 | 버전 | 변경 내용 |
 |---|---|---|
+| 2026-12-13 | 운영 알림 수신기 추가 구현안 | #126: 독립 Sentry 서명 검증·안전한 Discord 메시지 변환·outbox·상태 경로 추가. 담당자 확인·실환경 연결 전 |
 | 2026-12-12 | 운영 readiness 추가 구현안 | #122: Actuator readiness에 요청 수신 상태·DB 검사 추가, 상태만 공개, 기존 모바일 계약 유지. 담당자 확인·Railway 적용 전 |
 | 2026-11-29 | v0.11 | #108/#109 가입 연령 확인 프론트·백엔드 연동 확정, #105/#107 웹 탈퇴 HTML 구현 계약·기본 비활성화 및 활성화 전 QA 구분 |
 | 2026-11-28 | v0.7 웹 추가 구현안 | 앱 밖 카카오 본인 확인·명시적 삭제 HTML 경로 추가. 모바일 JSON 유지, 담당자 확인·실환경 QA 전 |
