@@ -168,6 +168,69 @@ class ReceiverTest(unittest.TestCase):
         with self.app.outbox.connect() as db:
             self.assertEqual(db.execute("SELECT next_at FROM alerts").fetchone()[0], 2000000120)
 
+    def test_rate_limit_pauses_all_queued_messages_without_burning_attempts(self):
+        now = [2000000000]
+        allowed_at = [0]
+        calls = []
+
+        def one_message_per_minute(url, message):
+            calls.append(now[0])
+            if now[0] < allowed_at[0]:
+                return 429, allowed_at[0] - now[0]
+            allowed_at[0] = now[0] + 60
+            return 200, None
+
+        self.app.sender = one_message_per_minute
+        with patch("receiver.time.time", side_effect=lambda: now[0]):
+            for index in range(10):
+                payload = sample()
+                payload["data"]["event"]["event_id"] = f"{index:032x}"
+                self.request(payload)
+            while self.app.deliver_once():
+                pass
+            self.assertEqual(len(calls), 2)  # One success, then one 429 for the whole webhook.
+            with self.app.outbox.connect() as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM alerts WHERE attempts=0").fetchone()[0], 8)
+            for _ in range(9):
+                now[0] += 60
+                while self.app.deliver_once():
+                    pass
+            with self.app.outbox.connect() as db:
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM alerts WHERE state='sent'").fetchone()[0], 10)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM alerts WHERE state='failed'").fetchone()[0], 0)
+
+    def test_webhook_cooldown_survives_restart_and_blocks_new_messages(self):
+        self.request()
+        self.sender.return_value = (429, 120)
+        with patch("receiver.time.time", return_value=2000000000):
+            self.app.deliver_once()
+        self.app = Receiver(self.settings, self.sender)
+        self.app.thread = SimpleNamespace(is_alive=lambda: True)
+        with patch("receiver.time.time", return_value=2000000001):
+            payload = sample()
+            payload["data"]["event"]["event_id"] = "b" * 32
+            self.request(payload)
+            self.make_due()  # Per-item delay is not the shared cooldown.
+            self.assertFalse(self.app.deliver_once())
+            self.sender.assert_called_once()
+        self.sender.return_value = (200, None)
+        with patch("receiver.time.time", return_value=2000000120):
+            self.assertTrue(self.app.deliver_once())
+
+    def test_last_attempt_429_still_pauses_the_webhook(self):
+        self.request()
+        with self.app.outbox.connect() as db:
+            db.execute("UPDATE alerts SET attempts=4")
+        self.sender.return_value = (429, 120)
+        with patch("receiver.time.time", return_value=2000000000):
+            self.app.deliver_once()
+            self.assertEqual(self.state()[:2], ("failed", 5))
+            payload = sample()
+            payload["data"]["event"]["event_id"] = "b" * 32
+            self.request(payload)
+            self.assertFalse(self.app.deliver_once())
+            self.sender.assert_called_once()
+
     def test_permanent_failure_is_retained_and_not_retried(self):
         self.sender.return_value = (404, None)
         self.request()

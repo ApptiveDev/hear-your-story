@@ -145,14 +145,16 @@ def normalize(payload, settings):
 class Outbox:
     """SQLite persists only the safe Discord message and delivery state."""
 
-    def __init__(self, path):
+    def __init__(self, path, webhook_key):
         self.path = path
+        self.webhook_key = webhook_key
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS alerts (
                 id TEXT PRIMARY KEY, message TEXT NOT NULL, state TEXT NOT NULL,
                 attempts INTEGER NOT NULL DEFAULT 0, next_at REAL NOT NULL,
                 created_at REAL NOT NULL)""")
+            db.execute("CREATE TABLE IF NOT EXISTS cooldowns (webhook_key TEXT PRIMARY KEY, until REAL NOT NULL)")
             # Only one process/replica may own this database. Resume interrupted sends.
             db.execute("UPDATE alerts SET state=CASE WHEN attempts>=5 THEN 'failed' ELSE 'pending' END "
                        "WHERE state='sending'")
@@ -182,17 +184,27 @@ class Outbox:
     def claim(self):
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            now = time.time()
+            cooldown = db.execute("SELECT until FROM cooldowns WHERE webhook_key=?",
+                                  (self.webhook_key,)).fetchone()
+            if cooldown and cooldown[0] > now:
+                return None  # Do not claim a message or consume an attempt during a shared rate limit.
             row = db.execute("SELECT id,message,attempts FROM alerts WHERE state='pending' AND next_at<=? "
-                             "ORDER BY created_at LIMIT 1", (time.time(),)).fetchone()
+                             "ORDER BY created_at LIMIT 1", (now,)).fetchone()
             if row:
                 db.execute("UPDATE alerts SET state='sending',attempts=attempts+1 WHERE id=?", (row[0],))
                 return row[0], json.loads(row[1]), row[2] + 1
         return None
 
-    def finish(self, key, state, delay=0):
+    def finish(self, key, state, delay=0, cooldown=0):
         with self.connect() as db:
+            now = time.time()
+            if cooldown:
+                db.execute("INSERT INTO cooldowns(webhook_key,until) VALUES (?,?) "
+                           "ON CONFLICT(webhook_key) DO UPDATE SET until=MAX(until,excluded.until)",
+                           (self.webhook_key, now + cooldown))
             db.execute("UPDATE alerts SET state=?,next_at=?,message=CASE WHEN ?='sent' THEN '' ELSE message END "
-                       "WHERE id=?", (state, time.time() + delay, state, key))
+                       "WHERE id=?", (state, now + delay, state, key))
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -223,7 +235,9 @@ def send_discord(url, message):
 class Receiver:
     def __init__(self, settings, sender=send_discord):
         self.settings = settings
-        self.outbox = Outbox(settings.database)
+        # Persist a hash, never the credential-bearing webhook URL.
+        webhook_key = hashlib.sha256(settings.discord_url.encode()).hexdigest()
+        self.outbox = Outbox(settings.database, webhook_key)
         self.sender = sender
         self.stopping = threading.Event()
         self.thread = None
@@ -243,14 +257,15 @@ class Receiver:
             return False
         key, message, attempt = item
         status, retry_after = self.sender(self.settings.discord_url, message)
+        cooldown = (retry_after or 60) if status == 429 else 0
         if 200 <= status < 300:
             self.outbox.finish(key, "sent")
             LOG.info("delivery_sent")
         elif attempt >= 5 or (400 <= status < 500 and status != 429) or 300 <= status < 400:
-            self.outbox.finish(key, "failed")
+            self.outbox.finish(key, "failed", cooldown=cooldown)
             LOG.error("delivery_failed status=%s attempts=%s", status, attempt)
         else:
-            self.outbox.finish(key, "pending", retry_after or min(300, 2 ** attempt))
+            self.outbox.finish(key, "pending", retry_after or min(300, 2 ** attempt), cooldown=cooldown)
             LOG.warning("delivery_retry status=%s attempts=%s", status, attempt)
         return True
 
