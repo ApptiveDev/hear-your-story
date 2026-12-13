@@ -46,12 +46,18 @@ public class AccountDeletionProcessor {
 			} else {
 				kakaoAccountUnlinker.unlink(claim.targetValue());
 			}
-			taskService.complete(claim.taskId());
 		} catch (RuntimeException exception) {
 			Throwable diagnostic = claim.type() == AccountDeletionTaskType.KAKAO_UNLINK
 			    ? DependencyFailures.wrap("KAKAO", "UNLINK_ACCOUNT", exception)
 			    : exception;
 			FailureLogger.error("ACCOUNT_DELETION", "ACCOUNT_DELETION_TASK_FAILED", diagnostic);
+			taskService.retry(claim.taskId(), exception.getClass().getSimpleName());
+			return;
+		}
+		try {
+			taskService.complete(claim.taskId());
+		} catch (RuntimeException exception) {
+			FailureLogger.error("ACCOUNT_DELETION", "ACCOUNT_DELETION_TASK_FAILED", exception);
 			taskService.retry(claim.taskId(), exception.getClass().getSimpleName());
 		}
 	}

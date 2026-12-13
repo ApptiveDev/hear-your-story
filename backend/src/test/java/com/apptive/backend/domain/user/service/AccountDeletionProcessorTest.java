@@ -63,6 +63,21 @@ class AccountDeletionProcessorTest {
 	}
 
 	@Test
+	void completionFailureAfterSuccessfulKakaoUnlinkKeepsOriginalDatabaseError() {
+		var claim = new AccountDeletionTaskClaim("task", AccountDeletionTaskType.KAKAO_UNLINK, "private-subject");
+		when(tasks.claimNext()).thenReturn(Optional.of(claim), Optional.empty());
+		var error = new IllegalStateException("private database detail");
+		doThrow(error).when(tasks).complete("task");
+		try (var logger = mockStatic(FailureLogger.class)) {
+			processor.processPendingTasks();
+			verify(kakao).unlink("private-subject");
+			logger.verify(() -> FailureLogger.error("ACCOUNT_DELETION", "ACCOUNT_DELETION_TASK_FAILED", error));
+			logger.verifyNoMoreInteractions();
+			verify(tasks).retry("task", "IllegalStateException");
+		}
+	}
+
+	@Test
 	void reportsClaimFailureAndNextScheduledRunStillWorks() {
 		var error = new IllegalStateException("private db detail");
 		when(tasks.claimNext()).thenThrow(error).thenReturn(Optional.empty());
