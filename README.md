@@ -1,553 +1,206 @@
-<div align="center">
-
 # 들려줘요
-
-**부모님과 하루 한 질문, 답은 목소리로.**
-
-부모와 자녀를 1:1로 잇고, 매일 같은 질문에 부모는 말로 · 자녀는 글로 답합니다.<br/>
-부모님의 육성은 그대로 보존되고, 해가 지나면 한 사람의 목소리로 된 기록이 남습니다.
-
-![Flutter](https://img.shields.io/badge/Flutter-3.47.5-02569B?logo=flutter&logoColor=white)
-![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.16-6DB33F?logo=springboot&logoColor=white)
-![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
-![OpenAI](https://img.shields.io/badge/STT%C2%B7LLM%C2%B7TTS-OpenAI-412991?logo=openai&logoColor=white)
-
-[소개](#소개) · [왜 만드는가](#왜-만드는가) · [핵심 아이디어](#핵심-아이디어-가족-썸원) · [기능](#기능) ·
-[아키텍처](#시스템-아키텍처) · [시작하기](#시작하기) · [API](#api-한눈에-보기) · [팀](#팀) · [로드맵](#일정과-로드맵)
-
-</div>
-
-> [!NOTE]
-> APPTIVE 26-1 · 4팀(앱팀, 팀명 벌꿀오소리) 프로젝트입니다. **MVP 프로토타입 마감은
-> 2026-10-02**, 정식 출시 목표는 **2026년 12월 초**입니다.
-
----
-
-## 목차
-
-- [소개](#소개)
-- [왜 만드는가](#왜-만드는가)
-- [핵심 아이디어: 가족 썸원](#핵심-아이디어-가족-썸원)
-- [기대 효과](#기대-효과)
-- [기획이 바뀐 과정](#기획이-바뀐-과정)
-- [사용자 흐름](#사용자-흐름)
-- [기능](#기능)
-- [기존 서비스와의 차이](#기존-서비스와의-차이)
-- [시스템 아키텍처](#시스템-아키텍처)
-- [기술 스택](#기술-스택)
-- [저장소 구조](#저장소-구조)
-- [시작하기](#시작하기)
-- [API 한눈에 보기](#api-한눈에-보기)
-- [팀](#팀)
-- [일정과 로드맵](#일정과-로드맵)
-- [협업 규칙](#협업-규칙)
-- [리스크와 열린 질문](#리스크와-열린-질문)
-- [참고 자료](#참고-자료)
-
----
 
 ## 소개
 
-출시 가입 대상은 **만 14세 이상**입니다. 생년월일을 수집하지 않고 가입 시 본인의
-만 14세 이상 확인을 받는 방향이며, 보호자 동의 기반 가입은 이번 출시 범위에 포함하지 않습니다.
-가입 확인 API와 프론트 연동 상태는 [API 계약 5.1](docs/api-contract.md#51-카카오-가입-완료--post-users)을 따릅니다.
+부모와 자녀가 매일 같은 질문에 답하며 서로의 이야기를 기록하는 Android 앱입니다.
+부모는 목소리로, 자녀는 글로 답하고 두 사람이 모두 제출하면 서로의 답변을 확인합니다.
 
-자녀가 앱을 설치하고 초대 코드로 부모님을 연결합니다. 그러면 매일 같은 주제의 질문이 두 사람에게
-도착합니다. "어릴 때 가장 좋아했던 놀이는 무엇이었나요?" 같은 질문입니다.
+<a id="왜-만드는가"></a>
 
-| | 부모님 | 자녀 |
-|---|---|---|
-| 답하는 방법 | 녹음 버튼 하나로 **30~60초 말하기** | 텍스트로 답하기 |
-| 받는 것 | 자녀의 답을 **AI 음성으로 듣기** | 부모님 **육성 그대로** + 정리된 자막 |
-| 남는 것 | 내 삶의 이야기가 기록으로 쌓임 | 부모님의 목소리로 된 기록 |
+부모님의 긴 글 입력 부담을 줄이고, 평소 묻지 못했던 이야기를 원본 음성으로 남기는 것이
+목적입니다. AI는 받아쓰기·글 정리·자녀 답변 낭독을 돕고, 기록의 기준은 원본 음성입니다.
+APPTIVE 26-1 4팀 프로젝트이며 가입 대상은 만 14세 이상입니다.
+가족 간 대화와 기록을 돕는 서비스로, 치료·건강 효과를 제공 기능으로 주장하지 않습니다.
 
-두 사람이 모두 답하면 서로의 답이 공개됩니다. 부모님의 음성은 STT(음성 인식)와 LLM 정리를
-거쳐 읽기 쉬운 자막으로 함께 제공되지만, **기록의 정본은 언제나 원본 음성**입니다.
-
----
-
-## 왜 만드는가
-
-### 1. 부모님의 이야기는 기록되지 않은 채 사라진다
-
-한국은 2024년 12월 23일 65세 이상 주민등록 인구가 **1,024만 명, 전체의 20.00%** 를 넘어
-초고령사회에 진입했습니다.<sup>[1]</sup> 국가데이터처는 이 비중이 2036년 30%, 2050년 40%를
-넘을 것으로 전망합니다.<sup>[2]</sup> 65세 이상 고령자 가구 가운데 가장 많은 유형은
-**1인 가구(37.8%)** 입니다.<sup>[3]</sup>
-
-부모와 자녀가 떨어져 사는 것이 기본값이 된 지금, 부모님의 어린 시절이나 젊은 날의 이야기는
-따로 묻지 않으면 들을 기회가 거의 없습니다.
-
-### 2. 글쓰기는 부모 세대에게 높은 벽이다
-
-2024년 디지털정보격차 실태조사에서 고령층의 디지털정보화 수준은 **71.4%** 로, 장애인·
-저소득층·농어민을 포함한 4대 취약계층 가운데 가장 낮았습니다.<sup>[4]</sup>
-
-기존 가족 질문 앱은 대부분 **글로 답하는** 방식입니다. 휴대폰으로 긴 글을 입력하는 일은
-부모 세대가 가장 먼저 포기하는 지점입니다. 그래서 이 서비스는 부모님에게 **말하기만** 요구합니다.
-
-### 3. 회상은 연구된 활동이다. 다만 우리는 치료 앱이 아니다
-
-과거를 떠올려 이야기하는 활동(회상, reminiscence)은 노년기 심리학에서 오래 연구된 주제입니다.
-
-- 우울 증상이 있는 60세 이상 3,361명이 참여한 42개 연구를 종합한 2024년 메타분석은 회상·
-  생애 회고 치료가 우울 증상을 줄이는 **큰 효과(g = 1.41)** 를 보고했습니다. 다만 연구의
-  질이 고르지 않고, 출판 편향을 보정하면 추적 시점의 효과는 유의하지 않았습니다.<sup>[5]</sup>
-- 치매 환자 1,972명(22개 연구)을 다룬 코크란 리뷰는 효과가 **작고 일관되지 않으며** 환경에
-  따라 크게 다르다고 결론지었습니다.<sup>[6]</sup>
-
-이 연구들은 전문가가 이끄는 개입을 다룹니다. 이 앱은 의료·치료 서비스가 아니며, 대외
-문구에서 치료 효과를 주장하지 않습니다([리스크](#리스크와-열린-질문) 참고).
-
----
-
-## 핵심 아이디어: 가족 썸원
-
-커플 질문 앱 **썸원(SumOne)** 은 "매일 같은 시간 질문 하나, 둘 다 답해야 서로의 답이 열린다"는
-단순한 구조로 전 세계 1,000만 명의 연인이 쓰는 서비스가 되었습니다.<sup>[7]</sup> 상대의 답이
-궁금해서 내가 답하고, 답이 잠겨 있으니 상대에게 말을 건넵니다. 앱이 아니라 **사람이 사람을
-부르는** 구조입니다.
-
-이 구조를 부모와 자녀에게 옮깁니다. 하지만 연인과 달리 부모·자녀는 **비대칭**입니다. 디지털
-숙련도도, 하루의 리듬도, 서로에게 거는 기대도 다릅니다. 그래서 그대로 옮기지 않고 네 가지
-원칙으로 고쳤습니다.
-
-| 원칙 | 커플 앱에서는 | 가족에게 그대로 쓰면 | 그래서 이렇게 한다 |
-|---|---|---|---|
-| **자녀 쪽은 막지 않는다** | 미답이면 다음 질문이 잠겨 서로 재촉 | 부모님께 "빨리 해"라는 압박이 된다 | 부모가 답을 밀려도 자녀 앱은 잠기지 않는다 |
-| **끊김을 보여주지 않는다** | 연속 기록이 자랑거리 | 연속 끊김이 불효 알림이 된다 | 쌓인 기록은 보여주되 "연속 끊김"은 표시하지 않는다 |
-| **부모의 진입 비용을 없앤다** | 짧은 글자 수 제한이 부담을 줄인다 | 타이핑 자체가 벽이다 | 녹음 버튼 하나, 최소 길이 없음, 30~60초 기준 |
-| **원본 음성이 정본이다** | 텍스트가 기록의 전부 | AI가 다듬은 글은 부모님 말이 아닐 수 있다 | 육성을 기본으로 재생하고 정리 텍스트는 보조로만 쓴다 |
-
----
-
-## 기대 효과
-
-### 가족에게
-
-| 효과 | 어떻게 | 확인할 지표 |
-|---|---|---|
-| **부모님 이야기가 부모님 목소리로 남는다** | 매일 30~60초 음성으로 답하고, 원본 음성을 정본으로 보관한다. 공개된 이야기는 [지난 이야기](#기능)에 쌓인다 | 공개된 이야기 수, 원본 음성 보관 건수 |
-| **서로 묻지 않던 이야기를 주고받는다** | 자녀도 같은 질문에 답하고, 부모님은 자녀의 답을 목소리(TTS)로 듣는다. 기록이 한쪽이 아니라 양쪽으로 흐른다 | 둘 다 답한 날의 비율(공개율) |
-| **앱이 아니라 사람이 부른다** | 상대의 답이 궁금해서 답하는 [썸원 구조](#핵심-아이디어-가족-썸원). 재촉이나 "연속 끊김"은 보여주지 않는다 | 주간 답변 일수, 한쪽이 답한 뒤 상대가 답하기까지 걸린 시간 |
-| **부모 세대의 진입 장벽이 낮아진다** | 글 대신 말하기, 모든 기능은 3번 누르기 안에, 큰 글씨와 유니버설 디자인 서체(KoddiUD 온고딕) | 부모님 첫 녹음까지 걸린 시간, 녹음 중도 포기율 |
-
-### 서비스 운영에서
-
-- **콘텐츠를 따로 만들 필요가 없다.** 이야기는 가족이 만든다. 공개 피드가 없으니 초기 콘텐츠 부족(콜드스타트),
-  가짜 사연 걸러내기, 중재자(DJ) 운영 문제가 생기지 않는다.
-- **결제할 사람이 분명하다.** 부모님이 아니라 자녀가 설치하고 초대한다. 선물·연간 아카이브 같은 수익 모델은
-  [유사 서비스 분석](docs/competitor-analysis.md)을 참고한다(출시 이후 검토).
-- **비공개가 곧 가치다.** 주고받은 목소리와 글은 연결된 두 사람만 듣고 볼 수 있다(비공개 R2 + 만료되는 서명 링크).
-
-### 주장하지 않는 것
-
-- **치료·건강 효과.** 회상 연구는 있지만 전문가가 이끄는 개입을 다루고 결과도 고르지 않다([왜 만드는가 3](#3-회상은-연구된-활동이다-다만-우리는-치료-앱이-아니다)).
-  우울 완화·인지 개선을 기대 효과로 쓰지 않는다.
-- **"자극적인 콘텐츠의 대안", "또래 세대의 공감".** 처음 기획의 목표였지만 공개 피드가 빠진 지금 서비스로는
-  말할 수 없다. 피드를 되살리기 전까지 발표·스토어 문구에서 뺀다.
-
----
-
-## 기획이 바뀐 과정
-
-| 시점 | 방향 | 비고 |
-|---|---|---|
-| **9/21 첫 회의** | 시니어 대상으로 확정. 후보는 ① 텃밭 게임 ② 음성 기억 플랫폼(자녀가 묻고 어르신이 음성으로 답하면 AI가 원본을 보존하고 정리) ③ 오디오 클립 커뮤니티 ④ 인터랙티브 스토리 게임 | "게임이냐 기록이냐", "본인 이야기냐 제공 스토리냐"는 미결 |
-| **9/22 기획서 「삶을 기록해주는 AI」** | 시니어가 혼자 녹음 → AI가 이야기와 AI 음성 클립으로 제작 → 공개 피드에서 서로 듣고 연쇄 기록 → 원본은 자녀에게 전달 | ③에 가까운 기록·커뮤니티 중심 |
-| **9/22 이후 보완안 → 지금 「들려줘요」** | ②에 커플 앱 썸원의 구조를 더함. 자녀가 초대하고, 매일 같은 질문에 부모는 음성·자녀는 글로 답하고, 둘 다 답하면 공개. 두 사람만 본다 | 9/21 회의의 "부모 이야기를 자녀가 볼 수 있다"는 차별점을 중심으로 |
-
-### 무엇이 왜 바뀌었나
-
-| 항목 | 처음 (9/22) | 지금 | 이유 |
-|---|---|---|---|
-| 주 사용자 | 시니어 혼자 | 부모·자녀 한 쌍 | 혼자서는 계속 쓸 이유가 약하다(9/21 "사용자 동기" 문제). 자녀가 설치·초대하는 쪽이 사용자 확보도 쉽다 |
-| 쓰는 이유 | 내 삶을 일기처럼 기록, 손주에게 들려주기 | 매일의 짧은 대화. 기록은 그 결과로 쌓인다 | 기록 자체를 목표로 하면 부담이 크다 |
-| 누가 듣나 | 다른 사용자(공개 피드) | 연결된 두 사람 | 가짜 사연·중재자·콜드스타트 문제, 음성은 민감 개인정보 |
-| AI의 역할 | 이야기를 재구성하고 AI 음성 클립으로 제작 | 받아쓰기와 자막 정리를 돕는 보조. 원본 음성이 정본 | AI가 다듬은 글은 부모님의 말이 아닐 수 있다 |
-| TTS | 어르신 이야기를 AI 목소리로 읽기 | 자녀의 글 답을 부모님께 읽어 주기 | 부모님 목소리는 원본 그대로 들려준다 |
-| 참여 장치 | 내 이야기를 남겨야 남의 이야기를 볼 수 있음, 연쇄 기록 | 둘 다 답해야 서로의 답이 열림 | 사람 사이의 궁금함이 알림보다 강하다 |
-| 이름 | 삶을 기록해주는 AI (가제) | 들려줘요 | 팀명은 벌꿀오소리 |
-
-처음 기획에서 **보류한 것**: 공개 피드·연쇄 기록, 이야기 카드 이미지 생성, 게임 요소([MVP 이후](#mvp-이후)).
-처음 기획에서 **그대로 가져온 것**: 매일 질문 하나, 카테고리별 질문, 음성 녹음 → STT → LLM 정리, 원본 음성 보관, 큰 자막, 시니어 친화 UI.
-
----
-
-## 사용자 흐름
-
-```mermaid
-flowchart TD
-  A["자녀가 설치·가입"] --> B["초대 코드 발급"]
-  B --> C["부모가 코드 입력<br/>1:1 연결"]
-  C --> D["매일 질문 1개"]
-  D --> E["부모: 음성 답변"]
-  D --> F["자녀: 텍스트 답변"]
-  E --> G["STT → LLM 정리"]
-  G --> H{"공개 조건 충족<br/>(서버 판단)"}
-  F --> H
-  H --> I["자녀: 육성 + 자막"]
-  H --> J["부모: 자녀 답 TTS로 듣기"]
-  I --> K["지난 이야기에<br/>차곡차곡"]
-  J --> K
-```
-
-상대 답변을 언제 공개할지(둘 다 답해야 하는지, 일정 시간 뒤 한쪽만 공개할지 등)는
-**서버가 계산**합니다. 앱은 서버가 내려준 `revealStatus`만 보고 화면을 그립니다. 세부 정책은
-2026-09-25 회의에서 확정합니다.
-
----
-
-## 기능
-
-### MVP (2026-10-02)
-
-**성공 기준: 핵심 루프 하나가 두 사람 사이에서 끝까지 동작한다.**
-
-| ID | 기능 | 설명 |
-|---|---|---|
-| FR-12 | 온보딩·계정 | 이름과 역할(부모/자녀)로 간편 가입, access token 발급 |
-| FR-17 | 초대 코드 연결 | 자녀가 6자리 코드 발급(24시간·1회용) → 부모 입력 → 1:1 페어 |
-| FR-01 | 질문 제공 | 페어링 완료일부터 한국 날짜 기준 순서대로 질문 1개 배정(설정으로 단계별 전환). 부모·자녀별 문구가 있으면 역할에 맞춰 표시. 카테고리: 유년시절, 학교, 부모님, 동네, 그 시절 등 |
-| FR-22 | 질문 음성 안내 | 질문 등록 시 TTS를 미리 만들어 캐싱 → 런타임 비용 거의 0 |
-| FR-02 | 음성 녹음 | m4a(AAC), 1~60초, 최대 10MiB. 공개 전까지 다시 녹음 가능 |
-| FR-08 | 원본 아카이빙 | 비공개 저장소에 원본 보관, 짧은 만료 시간의 서명 URL로만 재생 |
-| FR-03 | STT | 음성 → 텍스트. 모듈 인터페이스로 추상화해 교체 가능 |
-| FR-04 | LLM 정리 | 받아쓰기 원문에서 핵심 문장을 선택해 요약하고 **원문에 없는 사실·날짜·지명·감정을 추가하지 않음**. 한 문장 이하의 답은 그대로 보존 |
-| FR-19 | 자녀 텍스트 답변 | 1~1000자, 공개 전까지 수정 가능. 자녀는 글로만 답한다 |
-| FR-18 | 공개 게이트 | 서버가 공개 여부 계산. 자녀 쪽 차단 없음 |
-| FR-21 | 자녀 답변 낭독 | 자녀의 글을 TTS로 부모님께 읽어드림 (TTS의 1순위 용도) |
-| FR-06 | 큰 자막 | MVP는 전체 텍스트를 큰 글씨로 한 번에 표시 |
-| FR-23 | 부모용 단순 화면 | 큰 글씨, 높은 대비, 한 화면에 주요 행동 하나 |
-| FR-07 | 지난 이야기 | 공개된 이야기를 최신순으로 모아 보기 |
-
-### 재생 트랙
-
-| 트랙 | 내용 | 기본값 |
-|---|---|---|
-| 원본 음성 | 부모님 육성 + STT 자막 | **기본** |
-| 정리본 음성 | LLM 정리 텍스트를 TTS로 낭독 | 선택 (음질·사투리로 알아듣기 어려울 때) |
-
-### MVP에서 일부러 뺀 것
-
-- **정해진 시각의 질문 알림(FR-20)** 은 서버 스케줄러와 푸시(FCM) 연동이 필요해 P1로 미룹니다.
-  MVP의 성공 기준은 두 사람 사이에서 루프가 끝까지 도는 것이고, 그 검증에는 알림이 필요하지
-  않습니다. 대신 매일의 리듬을 만드는 핵심 장치라 P1의 첫 번째 항목입니다.
-- **자녀의 음성 답변**은 넣지 않습니다. 자녀 세대에게 타이핑은 부담이 아니고, 자녀의 글은
-  TTS로 부모님께 읽어드립니다. "부모는 말로, 자녀는 글로"라는 비대칭 설계를 그대로 유지합니다.
-
-### MVP 이후
-
-| 단계 | 기능 |
-|---|---|
-| P1 | **정해진 시각 질문 알림(FR-20)**, 처리 완료 알림, 연간 아카이브(책·음성 앨범), 상속·보존 정책, 전화번호 인증·계정 복구, 자막 실시간 동기화 |
-| P2 | 여러 질문으로 나눠 답하는 멀티 질문형, 사투리 인식 튜닝, 질문 추천 |
-| 보류 | 소셜 피드, 다른 사람 이야기를 듣고 이어 말하는 연쇄 기록, 이야기 카드 이미지 생성, 게임 요소 (처음 기획에서 보류, [기획이 바뀐 과정](#기획이-바뀐-과정)) |
-
----
-
-## 기존 서비스와의 차이
-
-| 서비스 | 대상 | 주기 | 답하는 방식 | 상호 공개 | 결과물 |
-|---|---|---|---|---|---|
-| [썸원](https://www.sumone.co/ko/) | 연인 | 매일 | 글 | ✅ | 커플 다이어리 |
-| [하루한질문](https://play.google.com/store/apps/details?id=com.dailyfamilyquestion.daily_family_question&hl=ko) | 가족 그룹 | 매일 | 글 | ✅ (전원 답해야) | 답변 캘린더 |
-| [StoryWorth](https://welcome.storyworth.com/) | 부모님 (자녀가 선물) | 매주 이메일 | 글, 전화 녹음(상위 요금제) | ❌ | 1년 뒤 책 ($59~) |
-| [Remento](https://www.remento.co/) | 부모님 (자녀가 선물) | 매주 | 음성·영상 → AI 정리 | ❌ | 원본 음성 QR이 담긴 책 ($99/년) |
-| **이 서비스** | **부모 ↔ 자녀 1:1** | **매일** | **부모 음성 · 자녀 글** | ✅ (서버 정책) | **목소리 아카이브** |
-
-솔직하게 말하면, **음성 녹음 + AI 정리 + 원본 보존**은 Remento가 이미 하고 있습니다. 이
-서비스의 차이는 세 가지입니다.
-
-1. **매일의 리듬.** 주 1회 회고록이 아니라 하루 한 번의 대화입니다.
-2. **양방향.** 부모만 답하는 인터뷰가 아니라 자녀도 같은 질문에 답합니다. 부모님도 자녀의
-   이야기를 듣습니다.
-3. **한국어 시니어 UX.** 국내 가족 질문 앱은 아직 작고(하루한질문 다운로드 10회 이상, 2026년
-   9월 기준) 모두 글 입력 기반입니다.
-
-HALO, 기억의 서랍, 담소 등 국내외 서비스 20여 개를 더 자세히 비교한 내용은
-[`docs/competitor-analysis.md`](docs/competitor-analysis.md)에 있습니다.
-
----
-
-## 시스템 아키텍처
-
-```mermaid
-flowchart LR
-  subgraph App["Flutter 앱 (Android)"]
-    P["부모 화면"]
-    C["자녀 화면"]
-  end
-  subgraph Server["Spring Boot API"]
-    API["REST /api/v1"]
-    Async["@Async 처리<br/>STT → LLM / TTS"]
-  end
-  DB[("PostgreSQL 16")]
-  R2[("Cloudflare R2<br/>비공개 버킷")]
-  AI["OpenAI<br/>STT · LLM · TTS"]
-
-  P -- "m4a 업로드" --> API
-  C -- "텍스트 답변" --> API
-  API --> DB
-  API -- "원본 저장" --> R2
-  API --> Async
-  Async --> AI
-  Async --> DB
-  API -- "짧은 만료 서명 URL" --> App
-```
-
-### 녹음 처리 파이프라인
-
-녹음은 업로드 즉시 `202 Accepted`로 응답하고, AI 처리는 비동기로 진행합니다. 앱은 처음 30초는
-3초, 이후 5초 간격으로 상태를 조회하고 60초가 지나면 "처리 중" 화면으로 전환합니다.
-
-```mermaid
-stateDiagram-v2
-  [*] --> UPLOADED: R2 저장 성공 = 제출 완료
-  UPLOADED --> STT_PROCESSING
-  STT_PROCESSING --> STT_DONE
-  STT_DONE --> LLM_PROCESSING
-  LLM_PROCESSING --> READY
-  STT_PROCESSING --> FAILED
-  LLM_PROCESSING --> FAILED
-  READY --> [*]
-  FAILED --> [*]: 원본 음성은 보존
-```
-
-**AI가 실패해도 가족의 답변은 막히지 않습니다.** 원본이 저장되면 제출은 이미 완료된 것이고,
-STT나 LLM이 실패하면 자막 없이 원본 음성만 공개하며 안내 문구를 함께 보여줍니다.
-
-### 설계 원칙
-
-- **공개 정책은 서버에만 있다.** 앱은 `revealStatus`와 `canViewPartnerAnswer`만 사용하고
-  공개 조건을 스스로 계산하지 않습니다.
-- **음성 URL은 저장하지 않는다.** DB에는 R2 object key만 두고, 조회할 때마다 짧게 만료되는
-  서명 URL을 만듭니다.
-- **로그에 민감 정보를 남기지 않는다.** 토큰, STT 원문, 서명 URL의 query는 기록하지 않습니다.
-- **pairId는 클라이언트가 보내지 않는다.** 서버가 인증된 사용자로부터 찾고, 모든 요청에서
-  구성원인지 다시 검사합니다.
-
----
-
-## 기술 스택
-
-| 영역 | 기술 |
-|---|---|
-| 앱 | Flutter 3.47.5 (Dart), Android 전용 · `flutter_riverpod` · `go_router` · `dio` · `flutter_secure_storage` |
-| 녹음·재생 | `record` (m4a/AAC-LC, 최대 60초) · `just_audio` |
-| 서버 | Spring Boot 3.5.16, Java 17, Spring Web · Validation · Data JPA · Security |
-| 인증 | JWT (JJWT 0.12.6, HS256), access token 30일(MVP) |
-| DB | PostgreSQL 16 (개발: Docker / 출시: AWS RDS) |
-| 음성 저장소 | Cloudflare R2 (S3 호환). 반복 청취가 많은 서비스라 전송(egress) 요금이 없는 점을 고려 |
-| AI | OpenAI 단일 벤더: STT `gpt-transcribe` · 정리 `gpt-5-mini` · TTS `gpt-4o-mini-tts` |
-
----
-
-## 저장소 구조
-
-```text
-4team/
-├── README.md              ← 이 파일
-├── AGENTS.md              ← 프로젝트 공통 규칙 (반드시 먼저 읽기)
-├── CLAUDE.md              ← Claude Code 진입점 (AGENTS.md를 불러옴)
-├── docs/
-│   ├── api-contract.md    ← API 요청·응답·상태값의 단일 기준
-│   └── competitor-analysis.md ← 유사 서비스 분석과 인사이트
-├── frontend/              ← Flutter 앱
-│   ├── AGENTS.md          ← Flutter 규칙, 화면별 담당, 프론트 일정
-│   ├── README.md          ← 설치·실행·Mock 전환
-│   ├── assets/mocks/      ← API 계약 예시 JSON
-│   └── lib/
-│       ├── app/           ← 라우터
-│       ├── core/          ← 네트워크, 토큰 저장, 테마, 공통 위젯
-│       └── features/      ← 화면 단위 기능 (data / domain / presentation)
-└── backend/               ← Spring Boot API
-    ├── AGENTS.md          ← 서버 구현 규칙과 작업 순서
-    ├── README.md          ← 로컬 실행·환경변수
-    └── src/main/java/com/apptive/backend/
-        ├── common/        ← 인증, 보안 설정, 공통 예외
-        └── domain/        ← user, pair, question, assignment, …
-```
-
-**읽는 순서**: 이 README → [`AGENTS.md`](AGENTS.md) → [`docs/api-contract.md`](docs/api-contract.md)
-→ 역할에 맞는 [`frontend/AGENTS.md`](frontend/AGENTS.md) 또는 [`backend/AGENTS.md`](backend/AGENTS.md).
-
-운영 알림 수신기는 [`alert-receiver/`](alert-receiver/README.md)에 별도 서비스로 둔다.
-Sentry 알림을 검증하고 안전한 원인 분류를 한국어 Discord 카드로 전달한다.
-
----
+[빠른 시작](#시작하기) · [주요 기능](#주요-기능) · [설정과 주의사항](#설정과-주의사항) ·
+[아키텍처](#아키텍처) · [기술적 결정](#주요-기술적-결정) · [개발 문서](#저장소와-개발-문서) · [팀](#팀)
 
 ## 시작하기
 
-### 요구 사항
+먼저 저장소를 받습니다. 아래 명령은 macOS·Linux의 Bash/Zsh 기준입니다.
 
-| 영역 | 필요 |
-|---|---|
-| 백엔드 | JDK 17, Docker / Docker Compose (Gradle은 Wrapper 사용) |
-| 프론트 | Flutter 3.47.5 stable, Android SDK + NDK `28.2.13676358`, 에뮬레이터 또는 실기기 |
+```bash
+git clone https://github.com/ApptiveDev/hear-your-story.git
+cd hear-your-story
+```
 
-### 백엔드
+### 1. 백엔드 없이 앱 화면 확인
+
+Flutter **3.47.5**와 Android SDK, 실행할 Android 에뮬레이터 또는 USB 디버깅을 켠 실기기가
+필요합니다. 처음 설치한다면 [Flutter 환경 설정](frontend/README.md#개발-환경)을 참고하세요.
+
+```bash
+flutter doctor
+cd frontend
+flutter pub get
+flutter run
+```
+
+기본값은 `USE_MOCK=true`입니다. 저장소의 예시 데이터와 가짜 로그인으로 화면 흐름을
+확인하므로 카카오·OpenAI·R2 키나 백엔드가 필요하지 않습니다. 실제 API·AI 연동을 검증하는
+모드는 아닙니다. 녹음을 시험하려면 기기에서 마이크 권한을 허용하세요.
+
+### 2. 로컬 백엔드 실행
+
+별도 터미널에서 저장소 루트로 이동합니다. **JDK 17**, Docker와 Docker Compose가 필요합니다.
+Gradle은 저장소의 Wrapper를 사용합니다.
 
 ```bash
 cd backend
-cp .env.example .env          # 값 채우기 (API 키 등은 팀 비공개 채널에서 공유)
-docker compose up -d          # PostgreSQL 16 (5432)
-set -a; source .env; set +a   # Spring Boot는 .env를 자동으로 읽지 않음
-./gradlew bootRun             # http://localhost:8080
+cp .env.example .env
 ```
+
+`.env`의 `APP_JWT_SECRET`을 32바이트 이상의 임의 문자열로 바꾼 뒤 실행합니다.
+기본 설정은 PostgreSQL 16, 로컬 파일 저장(`STORAGE_TYPE=local`), AI Mock 처리
+(`AUDIO_PROCESSING_MODE=mock`)입니다.
 
 ```bash
-curl http://localhost:8080/api/v1/health   # {"status":"UP", ...}
+docker compose up -d
+set -a
+source .env
+set +a
+./gradlew bootRun
 ```
 
-환경변수, 자주 겪는 문제는 [`backend/README.md`](backend/README.md)를 참고하세요.
-
-### 프론트엔드
+서버가 시작되면 다른 터미널에서 확인합니다.
 
 ```bash
-cd frontend
-flutter pub get
-flutter run                   # 기본값은 Mock 모드: 백엔드 없이 assets/mocks/ 로 실행
+curl --fail http://localhost:8080/api/v1/health
 ```
 
-실제 백엔드에 연결할 때는 `--dart-define`으로 주소를 넘깁니다.
+정상 응답에는 `"status":"UP"`이 포함됩니다. DB를 포함한 준비 상태는
+`http://localhost:8080/actuator/health/readiness`에서 확인할 수 있습니다.
+Spring Boot는 `.env`를 자동으로 읽지 않으므로 위 환경변수 주입 과정이 필요합니다.
+
+### 3. 앱을 실제 API에 연결
+
+앱·서버에 같은 카카오 Native App Key를 설정하고, 카카오 콘솔에 Android 패키지명·서명 키
+해시 등록과 OpenID Connect 설정을 완료해야 합니다. 서버 `.env`를 변경했다면 다시 주입하고
+백엔드를 재시작합니다. [카카오 로그인 설정](frontend/README.md#카카오-로그인)을 참고하세요.
+
+`frontend/`에서 다음 명령으로 실행합니다. `KAKAO_NATIVE_APP_KEY`에는 발급받은 값을 넣습니다.
 
 ```bash
-# Android 에뮬레이터에서 개발 PC의 localhost 는 10.0.2.2
-flutter run --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1
+flutter run --dart-define=USE_MOCK=false \
+  --dart-define=KAKAO_FAKE_LOGIN=false \
+  --dart-define=KAKAO_NATIVE_APP_KEY=YOUR_KAKAO_NATIVE_APP_KEY \
+  --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1
 ```
 
-Android Studio 설정, Mock 데이터 목록, 자주 겪는 문제는 [`frontend/README.md`](frontend/README.md)를
-참고하세요.
+`10.0.2.2`는 Android 에뮬레이터에서 개발 PC에 접근하는 주소입니다. 실기기는 같은 네트워크의
+개발 PC LAN IP로 바꾸고 방화벽을 확인하세요. 실제 서버에 연결해도 백엔드가 AI Mock 모드라면
+음성 처리 결과는 Mock입니다. 실제 OpenAI·R2 연결은 아래 설정을 따릅니다.
 
-운영용 APK 빌드·설치는 [출시 빌드 안내](frontend/RELEASE.md),
-부모·자녀 실기기 검증은 [출시 QA](docs/release-qa.md)를 따라 하세요.
+## 주요 기능
 
-### PR 전 확인
+| 사용자에게 제공하는 결과 | 동작 |
+|---|---|
+| 가족끼리 연결된 대화 공간 | 카카오 로그인과 초대 코드로 부모·자녀를 1:1로 연결 |
+| 같은 질문에 서로 다른 방식으로 답변 | 부모는 녹음, 자녀는 글로 답하고 모두 제출하면 서로의 답변 공개 |
+| 부모님의 목소리와 읽을 수 있는 기록 | 원본 음성 보관, STT 받아쓰기와 LLM 정리 텍스트 제공 |
+| 자녀의 글을 들을 수 있는 답변 | TTS로 자녀의 텍스트 답변을 음성으로 제공 |
+| 다시 찾아볼 수 있는 가족 기록 | 공개된 지난 이야기 조회와 월별 조회 API 지원 |
+| 본인이 관리하는 기록과 계정 | 본인 답변 삭제, 이름 변경, 회원 탈퇴 API 지원 |
+
+월별 조회·회원 탈퇴의 실서버 앱 메뉴는 빌드 설정과 연동 확인이 필요합니다.
+사진 첨부는 [API 계약의 미구현 초안](docs/api-contract.md#11-출시-준비-기능--개발-초안)이며,
+정해진 시각의 질문 푸시 알림은 현재 구현 범위에 포함하지 않습니다.
+
+## 설정과 주의사항
+
+| 대상 | 설정 위치·주요 값 | 상세 안내 |
+|---|---|---|
+| 백엔드 | `backend/.env.example` → `.env`: DB 연결, `APP_JWT_SECRET`, 카카오 키 | [백엔드 설정](backend/README.md#환경변수) |
+| 실제 음성 처리 | `AUDIO_PROCESSING_MODE=openai`, `OPENAI_API_KEY` | [음성 처리 활성화](backend/README.md#실제-음성-처리-활성화) |
+| 비공개 음성 저장소 | `STORAGE_TYPE=r2`, `R2_*` 자격증명·버킷 | [백엔드 설정](backend/README.md#환경변수) |
+| Flutter 실제 빌드 | `--dart-define` 또는 `config/staging.example.json`을 복사한 로컬 설정 | [출시 빌드 안내](frontend/RELEASE.md) |
+| 장애 알림 수신기 | 별도 서비스의 `SENTRY_CLIENT_SECRET`, `DISCORD_WEBHOOK_URL`, SQLite 경로 | [수신기 실행·배포](alert-receiver/README.md) |
+
+- `.env`, 서버 비밀키와 서명 정보는 커밋하거나 Flutter 빌드 설정에 넣지 않습니다.
+- 로컬 백엔드와 PostgreSQL은 기본 8080·5432 포트를 사용합니다. 포트가 충돌하면
+  [백엔드 실행 안내](backend/README.md)를 확인하세요. 기존 DB나 Volume을 삭제하지 않습니다.
+- Android의 로컬 HTTP 통신은 debug 빌드에서 허용합니다. 실제 배포 환경은 HTTPS를 사용합니다.
+- Windows의 환경변수 주입은 [백엔드 IntelliJ 설정](backend/README.md)과
+  [PowerShell 빌드 안내](frontend/RELEASE.md)를 참고하세요. Bash의 `source` 명령을 그대로 쓰지 않습니다.
+- 수신기는 앱 실행에 필수가 아닙니다. 운영 시 SQLite 보존용 Volume과 단일 replica·worker를
+  사용합니다. 현재는 알림 전달 서비스이며 LLM 진단·자동 재시작·롤백은 구현하지 않았습니다.
+
+## 아키텍처
+
+```mermaid
+flowchart LR
+  App[Flutter Android 앱] --> API[Spring Boot API]
+  API --> DB[(PostgreSQL)]
+  API --> R2[(비공개 Cloudflare R2)]
+  API --> Worker[비동기 STT · LLM · TTS]
+  Worker --> AI[OpenAI]
+  Worker --> DB
+  Worker --> R2
+  API -. 기술 장애 .-> Sentry
+  Worker -. 기술 장애 .-> Sentry
+  Sentry --> Receiver[Python 알림 수신기]
+  Receiver --> Outbox[(SQLite outbox)]
+  Outbox --> Discord[Discord 웹훅]
+```
+
+| 영역 | 사용 기술 |
+|---|---|
+| 앱 | Flutter 3.47.5 · Dart 3.13.4 · Riverpod · go_router · Dio · record · just_audio |
+| 서버 | Java 17 · Spring Boot 3.5.16 · Spring Security · JPA · Flyway · Actuator |
+| 데이터·외부 연동 | PostgreSQL 16 · Cloudflare R2 · Kakao OIDC · OpenAI STT/LLM/TTS |
+| 배포·운영 | Railway · GitHub Actions · Sentry · Python/Gunicorn · SQLite · Discord |
+
+## 주요 기술적 결정
+
+| 결정 | 해결하려는 문제와 구현 |
+|---|---|
+| 업로드와 AI 처리 분리 | 녹음을 저장한 뒤 접수 응답을 반환하고 STT·LLM은 비동기로 실행. AI 실패 시에도 원본 음성 보존 |
+| 배포 중 작업 종료·복구 | readiness로 배포 준비 상태를 확인하고, 실행 중 작업 종료 대기와 오래된 미완료 작업 복구 구현. 처리 버전으로 이전 작업의 늦은 결과 차단 |
+| 업무 거절과 기술 장애 분리 | `BusinessException`·인증·입력·저장소 예외를 구분하고 공통 응답 형식 유지. 기술 장애는 안전한 원인 정보와 `traceId`로 추적 |
+| 장애 알림 전달 분리 | Sentry 서명 검증 후 SQLite outbox에 저장하고 Discord 전송. 이벤트 중복 억제·재시도·웹훅 단위 429 대기 구현 |
+
+배포·복구의 조건과 검증 범위는 [백엔드 운영 안내](backend/README.md#railway-배포-준비-상태),
+알림 전달 방식은 [수신기 문서](alert-receiver/README.md)를 참고하세요.
+
+## 저장소와 개발 문서
+
+```text
+frontend/        Flutter 앱, Mock 데이터, Android 빌드 스크립트
+backend/         Spring Boot API, DB 마이그레이션, 테스트
+alert-receiver/  Sentry → Discord 알림 전달 서비스
+support-site/    개인정보 처리방침·지원 페이지 생성 도구
+docs/            API 계약, QA, 운영 절차, 경쟁 서비스 분석
+```
+
+- [API 계약](docs/api-contract.md): 요청·응답·상태값의 기준. 확정 기능과 초안 구분
+- [프론트엔드 개발](frontend/README.md) / [백엔드 개발](backend/README.md): 환경 설정·실행·트러블슈팅
+- [출시 빌드](frontend/RELEASE.md) / [통합 QA](docs/release-qa.md): 설치 파일 생성과 실기기 검증
+- [웹 계정 삭제 운영](docs/account-deletion-operations.md) / [지원 페이지](support-site/README.md)
+- [경쟁 서비스 분석](docs/competitor-analysis.md): 유사 서비스 비교와 기획 참고 자료
+- [협업 규칙](AGENTS.md): 작업 전 확인. 기능별 브랜치와 작은 PR로 변경 관리
+
+CI와 같은 기본 검증 명령입니다. 각 디렉터리에서 실행합니다.
 
 ```bash
-cd frontend && dart format . && flutter analyze && flutter test
-cd backend && ./gradlew test
+# frontend/
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+
+# backend/
+./gradlew check --no-daemon
+
+# alert-receiver/ (의존성 설치 후)
+python3 -m unittest discover -s tests -v
 ```
-
----
-
-## API 한눈에 보기
-
-Base URL `/api/v1` · 인증 `Authorization: Bearer {accessToken}` · 전체 명세는
-[`docs/api-contract.md`](docs/api-contract.md)
-
-| 메서드·경로 | 누가 | 용도 | 구현 (09-24 기준) |
-|---|---|---|---|
-| `GET /health` | 누구나 | 서버 상태 확인 | ✅ |
-| `POST /users` | 누구나 | 간편 가입, access token 발급 | ✅ |
-| `POST /pairs/invitations` | 자녀 | 초대 코드 발급 | ✅ |
-| `POST /pairs/join` | 부모 | 초대 코드로 연결 | ✅ |
-| `GET /today` | 공통 | 오늘 질문·제출·공개 상태 | 🟡 뼈대 (제출 상태 미반영) |
-| `PUT /assignments/{id}/parent-recording` | 부모 | 녹음 제출·교체 (multipart) | ⬜ |
-| `GET /recordings/{id}` | 부모 | STT·LLM 처리 상태 폴링 | ⬜ |
-| `PUT /assignments/{id}/child-answer` | 자녀 | 텍스트 답변 제출·수정 | ⬜ |
-| `GET /answers/{id}/audio` | 부모 | 자녀 답변 TTS 상태·재생 URL | ⬜ |
-| `GET /stories` | 공통 | 공개된 지난 이야기 (cursor 페이지네이션) | ⬜ |
-
-모든 에러는 같은 형식(`errorCode`, `message`, `traceId`, `fieldErrors`)으로 내려가며, 앱은
-HTTP 문구가 아니라 `errorCode`와 상태 enum으로 화면을 나눕니다.
-
----
 
 ## 팀
 
 | 역할 | 이름 | 담당 |
 |---|---|---|
-| PO·기획 | 윤서현 | 기획서, 질문 세트, 정책 |
+| PO·기획 | 윤서현 | 기획, 질문 세트, 정책 |
 | 디자인 | 장은우 | UI 디자인 |
-| 백엔드 | 제수지 (테크리드) | 인증·페어링·질문 배정, 서버 구조 |
-| 프론트 A | 박강현 | 가입·페어링·오늘 홈, 첫 화면 분기 |
-| 프론트 B | Yin Min Aye (인민에이) | 부모 화면: 녹음·업로드·처리 상태, 자녀 답변 듣기, 공통 오디오 위젯 |
-| 프론트 C | 정우영 | 공통 기반, 자녀 화면: 답변 작성·공개 화면, 지난 이야기 |
-
-프론트 역할은 **화면을 보는 사람 기준**으로 나눴습니다. 화면별 담당은
-[`frontend/README.md`](frontend/README.md#라우트)의 라우트 표에 있습니다. 정기 회의는 매주 수요일 20시입니다.
-
----
-
-## 일정과 로드맵
-
-### MVP까지
-
-| 날짜 | 마일스톤 |
-|---|---|
-| 9/24 | 저장소 세팅, API 계약 v0, 백엔드 인증·페어링·오늘 질문, 프론트 스캐폴드 |
-| 9/25 | 공개 정책 확정 회의 · 가입·페어링·오늘 화면, 녹음 로컬 동작, 자녀 답변 (Mock) |
-| 9/26 ~ 9/27 | 가입·페어링·오늘 실제 API 연동, 녹음 업로드·폴링, 자녀 답변 |
-| 9/28 ~ 9/29 | 공개 답변 재생·자막·TTS, 지난 이야기, 전체 흐름 통합 |
-| 9/30 | 실패·재시도·권한·백그라운드 복귀 테스트 |
-| 10/1 | 접근성 QA, 실기기 통합, 데모 데이터 준비 |
-| **10/2** | **MVP 프로토타입 시연** |
-
-### 출시까지
-
-| 기간 | 목표 |
-|---|---|
-| 10월 중 | 내부 테스트, STT·TTS 품질 검증(사투리 포함), 팀원 가족 실사용 2주로 리텐션 측정 |
-| 11월 초 | 질문 세트 고도화, 자막 실시간 동기화 |
-| 11월 중 | 연간 아카이브, 상속·보존 정책 |
-| 11월 말 | QA, 스토어 등록 (심사 기간 1~2주 반영) |
-| **12월 초** | **정식 출시** |
-
----
-
-## 협업 규칙
-
-- **`main`에 직접 push하지 않습니다.** 기능 하나당 브랜치 하나, PR 하나로 작게 유지합니다.
-  - 브랜치 이름: `feature/<기능>`, `fix/<기능>`, `chore/<작업>`, `docs/<문서>`
-  - 커밋: `feat:`, `fix:`, `chore:`, `docs:` 접두어
-- **API 계약이 기준입니다.** 구현이 계약과 다르면 우회하지 말고 `[API]` GitHub Issue를 만든 뒤,
-  계약 문서·백엔드 DTO·프론트 DTO와 Mock을 **같은 PR**에서 맞춥니다.
-- **비밀 값을 커밋하지 않습니다.** `.env`, API 키, JWT secret, 실제 비밀번호, `.idea`,
-  빌드 결과물은 올리지 않습니다.
-- **완료 기준**: 테스트와 정적 분석 통과, loading·empty·error·retry 상태 확인, 로그에 토큰·
-  개인정보·서명 URL query 없음.
-
-자세한 규칙은 [`AGENTS.md`](AGENTS.md)에 있습니다.
-
----
-
-## 리스크와 열린 질문
-
-### 리스크
-
-| 리스크 | 대응 |
-|---|---|
-| **LLM 각색**: 부모님이 하지 않은 말이 기록될 수 있음 | 모델은 원문 문장 번호만 선택하고 서버가 원문으로 구성. 유효하지 않은 선택은 원문 보존. 원본 음성을 항상 함께 제공 |
-| **사투리·시니어 발화 인식률** | 팀원 가족 음성으로 실측, 필요하면 STT 교체(모듈 추상화) |
-| **비대칭 이탈**: 부모가 멈추면 자녀도 멈춤 | 자녀 쪽 차단 없음, 부드러운 알림 |
-| **효도 압박** | 연속 끊김·미응답을 재촉하는 연출 금지 |
-| **부모님의 죽음·치매** | 아카이브 영구 보존과 저장소 삭제 정책을 출시 전에 설계 |
-| **가족 갈등** | MVP는 1:1로 고정, 가족 그룹은 이후 |
-| **효과 과장**: 회상 요법 문구의 광고 규제 | 치료·의료 효과를 대외 문구에 쓰지 않음 |
-| **API 사용료** | STT→LLM→TTS가 이야기마다 발생. 녹음 길이가 30~60초로 줄어든 기준으로 비용 재계산 |
-
-### 아직 정하지 않은 것
-
-- 공개 정책 세부: 둘 다 답해야 공개할지, 일정 시간 뒤 한쪽만 공개할지, 건너뛰기 허용 여부,
-  공개 후 수정 허용 여부 (**2026-09-25 회의**)
-- 카테고리별 질문 세트와 담당자 (서비스의 핵심 자산)
-- 수익 모델: 자녀 결제, 선물·연간 아카이브 구매 등
-
----
-
-## 참고 자료
-
-1. 경향신문, ["'65세 이상' 주민등록 인구 사상 첫 20%…한국, '초고령사회' 진입"](https://www.khan.co.kr/article/202412241119001), 2024-12-24 (행정안전부 발표, 2024-12-23 기준)
-2. 국가데이터처, [「2025 고령자 통계」 보도자료](https://mods.go.kr/board.es?mid=a10301010000&bid=10820&tag=&act=view&list_no=438832&ref_bid=), 2025-09-29
-3. 브라보마이라이프, ["[2025 고령자 통계] 12년 뒤 가장 많은 비중 차지할 연령대는?"](https://bravo.etoday.co.kr/view/atc_view/17445) (「2025 고령자 통계」 인용)
-4. 더인디고, ["2024 실태조사 결과, '디지털 접근성은 개선, 스마트폰 과의존은 여전'"](https://theindigo.co.kr/archives/61549) (과학기술정보통신부 2025-03-27 발표, [보도자료](https://www.korea.kr/briefing/pressReleaseView.do?newsId=156681128))
-5. Lin J, Zhao R, Li H, Lei Y, Cuijpers P. [Looking back on life: An updated meta-analysis of the effect of life review therapy and reminiscence on late-life depression](https://research.vu.nl/en/publications/looking-back-on-life-an-updated-meta-analysis-of-the-effect-of-li). *Journal of Affective Disorders*, 347, 163–174 (2024)
-6. Woods B, O'Philbin L, Farrell EM, Spector AE, Orrell M. [Reminiscence therapy for dementia](https://www.cochrane.org/evidence/CD001120_reminiscence-therapy-dementia). *Cochrane Database of Systematic Reviews*, 2018(3)
-7. SumOne, [공식 사이트](https://www.sumone.co/ko/) (사용자 수는 자사 발표)
-
-경쟁 서비스 정보는 각 서비스의 공식 사이트와 Google Play 페이지를 2026-09-24에 확인했습니다.
-가격과 사용자 수는 바뀔 수 있습니다.
+| 백엔드 | 제수지 | 인증·가족 연결·질문 배정, 서버 구조·운영 |
+| 프론트엔드 | 박강현 | 가입·가족 연결·오늘 홈 |
+| 프론트엔드 | Yin Min Aye (인민에이) | 부모 녹음·재생, 자녀 답변 듣기 |
+| 프론트엔드 | 정우영 | 공통 기반, 자녀 답변·지난 이야기 |
