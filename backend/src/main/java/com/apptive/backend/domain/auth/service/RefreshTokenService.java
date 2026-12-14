@@ -12,7 +12,7 @@ import java.util.HexFormat;
 import org.springframework.stereotype.Service;
 
 import com.apptive.backend.common.auth.JwtProperties;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.auth.entity.RefreshToken;
@@ -46,12 +46,12 @@ public class RefreshTokenService {
 	public RotatedRefreshToken rotate(String value) {
 		OffsetDateTime now = OffsetDateTime.now(clock).withNano(0);
 		RefreshToken current = refreshTokenRepository.findByTokenHashForUpdate(hash(value))
-		    .orElseThrow(() -> new ApiException(ErrorCode.REFRESH_TOKEN_INVALID));
+		    .orElseThrow(() -> new AuthenticationFailureException(ErrorCode.REFRESH_TOKEN_INVALID));
 		if (!current.isUsableAt(now)) {
-			throw new ApiException(ErrorCode.REFRESH_TOKEN_INVALID);
+			throw new AuthenticationFailureException(ErrorCode.REFRESH_TOKEN_INVALID);
 		}
 		if (!current.getUser().isActive()) {
-			throw new ApiException(ErrorCode.REFRESH_TOKEN_INVALID);
+			throw new AuthenticationFailureException(ErrorCode.REFRESH_TOKEN_INVALID);
 		}
 
 		current.revoke(now);

@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.apptive.backend.common.config.TimeConfig;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.domain.pair.entity.FamilyPair;
 import com.apptive.backend.domain.question.entity.Question;
@@ -27,14 +27,14 @@ public class QuestionSelector {
 	public Question select(FamilyPair pair, LocalDate today) {
 		if (!sequenceEnabled) {
 			return questionRepository.findByScheduledDateAndActiveTrue(today)
-			    .orElseThrow(() -> new ApiException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND));
+			    .orElseThrow(() -> new BusinessException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND));
 		}
 		LocalDate pairedDate = pair.getPairedAt().atZoneSameInstant(TimeConfig.SERVICE_ZONE_ID).toLocalDate();
 		long dayNumber = ChronoUnit.DAYS.between(pairedDate, today) + 1;
 		if (dayNumber < 1 || dayNumber > Integer.MAX_VALUE) {
-			throw new ApiException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND);
+			throw new BusinessException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND);
 		}
 		return questionRepository.findByDayNumberAndActiveTrue((int) dayNumber)
-		    .orElseThrow(() -> new ApiException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND));
 	}
 }

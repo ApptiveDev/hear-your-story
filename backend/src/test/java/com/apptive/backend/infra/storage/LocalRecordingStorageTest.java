@@ -18,11 +18,18 @@ class LocalRecordingStorageTest {
 	Path directory;
 
 	@Test
+	void pathOutsideStorageIsRejectedWithSafeStorageError() {
+		var storage = new LocalRecordingStorage(directory.toString());
+		assertThatThrownBy(() -> storage.read("../private-file.m4a")).isExactlyInstanceOf(StorageException.class)
+		    .hasMessage(ErrorCode.STORAGE_ERROR.message());
+	}
+
+	@Test
 	void missingFilePreservesCauseAndOperationWithoutChangingApiError() {
 		var storage = new LocalRecordingStorage(directory.toString());
 		assertThatThrownBy(() -> storage.read("recordings/missing.m4a"))
 		    .isInstanceOfSatisfying(StorageException.class, failure -> {
-			    assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.STORAGE_ERROR);
+			    assertThat(failure).hasMessage(ErrorCode.STORAGE_ERROR.message());
 			    assertThat(failure.getCause()).isInstanceOfSatisfying(DependencyException.class, diagnostic -> {
 				    assertThat(diagnostic.provider()).isEqualTo("LOCAL");
 				    assertThat(diagnostic.operation()).isEqualTo("READ_AUDIO");

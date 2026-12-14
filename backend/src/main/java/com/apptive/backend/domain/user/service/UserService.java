@@ -9,8 +9,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
 import com.apptive.backend.common.auth.JwtTokenProvider;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.common.exception.RequestValidationException;
 import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.auth.dto.AuthenticatedResponse;
 import com.apptive.backend.domain.auth.service.SessionService;
@@ -39,12 +41,12 @@ public class UserService {
 	public AuthenticatedResponse register(CreateUserRequest request) {
 		// HTTP 검증을 거치지 않는 내부 호출도 미확인 상태로 가입시킬 수 없다.
 		if (!Boolean.TRUE.equals(request.age14OrOlderConfirmed())) {
-			throw new ApiException(ErrorCode.VALIDATION_ERROR);
+			throw new RequestValidationException(ErrorCode.VALIDATION_ERROR);
 		}
 		String authSubject = parseRegistrationToken(request.registrationToken());
 		accountDeletionGuard.requireNotProcessing(AuthProvider.KAKAO, authSubject);
 		if (userRepository.findByAuthProviderAndAuthSubject(AuthProvider.KAKAO, authSubject).isPresent()) {
-			throw new ApiException(ErrorCode.KAKAO_ACCOUNT_ALREADY_REGISTERED);
+			throw new BusinessException(ErrorCode.KAKAO_ACCOUNT_ALREADY_REGISTERED);
 		}
 
 		User user = new User(idGenerator.generate("usr"), request.name().trim(), request.role(), AuthProvider.KAKAO,
@@ -52,7 +54,7 @@ public class UserService {
 		try {
 			userRepository.saveAndFlush(user);
 		} catch (DataIntegrityViolationException exception) {
-			throw new ApiException(ErrorCode.KAKAO_ACCOUNT_ALREADY_REGISTERED);
+			throw new BusinessException(ErrorCode.KAKAO_ACCOUNT_ALREADY_REGISTERED);
 		}
 		return sessionService.issue(user);
 	}
@@ -60,16 +62,16 @@ public class UserService {
 	@Transactional(readOnly = true)
 	public UserResponse getMe(AuthenticatedUser authenticatedUser) {
 		User user = userRepository.findById(authenticatedUser.userId())
-		    .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 		return sessionService.toUserResponse(user);
 	}
 
 	@Transactional
 	public UserResponse updateName(AuthenticatedUser authenticatedUser, UpdateUserNameRequest request) {
 		User user = userRepository.findByIdForUpdate(authenticatedUser.userId())
-		    .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 		if (!user.isActive()) {
-			throw new ApiException(ErrorCode.UNAUTHORIZED);
+			throw new AuthenticationFailureException(ErrorCode.UNAUTHORIZED);
 		}
 		user.renameTo(request.name());
 		return sessionService.toUserResponse(user);
@@ -79,7 +81,7 @@ public class UserService {
 		try {
 			return tokenProvider.parseRegistration(registrationToken);
 		} catch (JwtException | IllegalArgumentException exception) {
-			throw new ApiException(ErrorCode.REGISTRATION_TOKEN_INVALID);
+			throw new AuthenticationFailureException(ErrorCode.REGISTRATION_TOKEN_INVALID);
 		}
 	}
 }

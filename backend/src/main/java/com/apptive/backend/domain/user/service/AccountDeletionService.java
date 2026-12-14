@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.answer.entity.ChildAnswer;
@@ -51,9 +51,9 @@ public class AccountDeletionService {
 	@Transactional
 	public AccountDeletionResponse requestDeletion(AuthenticatedUser authenticatedUser) {
 		User user = userRepository.findByIdForUpdate(authenticatedUser.userId())
-		    .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 		if (!user.isActive() || deletionRequestRepository.findByUser_Id(user.getId()).isPresent()) {
-			throw new ApiException(ErrorCode.ACCOUNT_DELETION_IN_PROGRESS);
+			throw new BusinessException(ErrorCode.ACCOUNT_DELETION_IN_PROGRESS);
 		}
 
 		OffsetDateTime now = OffsetDateTime.now(clock);

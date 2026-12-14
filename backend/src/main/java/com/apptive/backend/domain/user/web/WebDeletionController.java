@@ -15,8 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
 import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.common.exception.RequestValidationException;
 
 import lombok.RequiredArgsConstructor;
 
@@ -68,11 +69,11 @@ public class WebDeletionController {
 	public ResponseEntity<String> confirm(@AuthenticationPrincipal WebDeletionIdentity identity,
 	    @RequestParam(defaultValue = "") String confirm, HttpServletRequest request) {
 		if (!"yes".equals(confirm)) {
-			throw new ApiException(ErrorCode.VALIDATION_ERROR);
+			throw new RequestValidationException(ErrorCode.VALIDATION_ERROR);
 		}
 		HttpSession session = request.getSession(false);
 		if (session == null) {
-			throw new ApiException(ErrorCode.UNAUTHORIZED);
+			throw new AuthenticationFailureException(ErrorCode.UNAUTHORIZED);
 		}
 		String target;
 		synchronized (session) {
@@ -80,7 +81,7 @@ public class WebDeletionController {
 			session.removeAttribute(TARGET);
 		}
 		if (target == null) {
-			throw new ApiException(ErrorCode.UNAUTHORIZED);
+			throw new AuthenticationFailureException(ErrorCode.UNAUTHORIZED);
 		}
 		// 한 번의 확인은 한 번만 사용. 실패하면 다시 로그인해 확인한다.
 		session.invalidate();

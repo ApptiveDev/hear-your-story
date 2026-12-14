@@ -1,5 +1,6 @@
 package com.apptive.backend.domain.user.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.apptive.backend.common.auth.JwtTokenProvider;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.domain.assignment.repository.AssignmentRepository;
 import com.apptive.backend.domain.auth.repository.RefreshTokenRepository;
 import com.apptive.backend.domain.pair.entity.PairInvitation;
@@ -145,7 +147,8 @@ class UserPairControllerTest {
 
 		join(firstParentToken, inviteCode).andExpect(status().isCreated());
 		join(secondParentToken, inviteCode).andExpect(status().isConflict())
-		    .andExpect(jsonPath("$.errorCode").value("INVITE_CODE_USED"));
+		    .andExpect(jsonPath("$.errorCode").value("INVITE_CODE_USED")).andExpect(
+		        result -> assertThat(result.getResolvedException()).isExactlyInstanceOf(BusinessException.class));
 	}
 
 	@Test
@@ -159,7 +162,8 @@ class UserPairControllerTest {
 		    .save(new PairInvitation("inv_expired_test", child, "123456", now.minusMinutes(1), now.minusDays(1)));
 
 		join(parentToken, "123456").andExpect(status().isConflict())
-		    .andExpect(jsonPath("$.errorCode").value("INVITE_CODE_EXPIRED"));
+		    .andExpect(jsonPath("$.errorCode").value("INVITE_CODE_EXPIRED")).andExpect(
+		        result -> assertThat(result.getResolvedException()).isExactlyInstanceOf(BusinessException.class));
 	}
 
 	@Test

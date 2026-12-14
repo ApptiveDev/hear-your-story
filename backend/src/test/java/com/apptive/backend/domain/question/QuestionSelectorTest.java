@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.domain.pair.entity.FamilyPair;
 import com.apptive.backend.domain.question.entity.Question;
@@ -42,7 +42,7 @@ class QuestionSelectorTest {
 	void missingOrInactiveDayDoesNotLoopOrFallBackToCalendarQuestions() {
 		when(repository.findByDayNumberAndActiveTrue(101)).thenReturn(Optional.empty());
 		assertThatThrownBy(() -> new QuestionSelector(repository, true).select(pair, LocalDate.of(2027, 3, 9)))
-		    .isInstanceOfSatisfying(ApiException.class,
+		    .isInstanceOfSatisfying(BusinessException.class,
 		        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND));
 		verify(repository, never()).findByScheduledDateAndActiveTrue(any());
 	}
@@ -50,7 +50,7 @@ class QuestionSelectorTest {
 	@Test
 	void datesBeforePairingAreRejected() {
 		assertThatThrownBy(() -> new QuestionSelector(repository, true).select(pair, LocalDate.of(2026, 11, 28)))
-		    .isInstanceOf(ApiException.class);
+		    .isInstanceOf(BusinessException.class);
 		verifyNoInteractions(repository);
 	}
 

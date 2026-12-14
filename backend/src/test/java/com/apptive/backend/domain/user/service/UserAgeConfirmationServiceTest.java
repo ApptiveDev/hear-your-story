@@ -12,8 +12,8 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.apptive.backend.common.auth.JwtTokenProvider;
-import com.apptive.backend.common.exception.ApiException;
 import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.common.exception.RequestValidationException;
 import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.auth.service.SessionService;
 import com.apptive.backend.domain.user.dto.CreateUserRequest;
@@ -33,7 +33,7 @@ class UserAgeConfirmationServiceTest {
 		IdGenerator ids = mock(IdGenerator.class);
 		UserService service = new UserService(users, guard, tokens, sessions, ids, Clock.systemUTC());
 		CreateUserRequest request = new CreateUserRequest("이름", Role.CHILD, "test-registration-token", confirmation);
-		assertThatThrownBy(() -> service.register(request)).isInstanceOfSatisfying(ApiException.class,
+		assertThatThrownBy(() -> service.register(request)).isInstanceOfSatisfying(RequestValidationException.class,
 		    exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_ERROR));
 		verifyNoInteractions(users, guard, tokens, sessions, ids);
 	}

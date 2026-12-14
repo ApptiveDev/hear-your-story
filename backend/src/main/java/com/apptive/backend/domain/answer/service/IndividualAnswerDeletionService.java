@@ -7,7 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.domain.answer.entity.ChildAnswer;
 import com.apptive.backend.domain.answer.repository.ChildAnswerRepository;
@@ -34,14 +35,14 @@ public class IndividualAnswerDeletionService {
 	public void deleteRecording(String id, AuthenticatedUser user) {
 		requireActive(user);
 		String assignmentId = recordingRepository.findAssignmentId(id)
-		    .orElseThrow(() -> new ApiException(ErrorCode.RECORDING_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.RECORDING_NOT_FOUND));
 		Assignment assignment = assignmentRepository.findByIdForUpdate(assignmentId).orElseThrow();
 		if (!assignment.isParentAuthor(user.userId(), user.role())) {
-			throw new ApiException(ErrorCode.RESOURCE_ACCESS_DENIED);
+			throw new BusinessException(ErrorCode.RESOURCE_ACCESS_DENIED);
 		}
 		Recording recording = recordingRepository.findByIdForUpdate(id).orElseThrow();
 		if (recording.isDeleted())
-			throw new ApiException(ErrorCode.RECORDING_NOT_FOUND);
+			throw new BusinessException(ErrorCode.RECORDING_NOT_FOUND);
 		deletionQueue.enqueue(recording.deletePersonalData(OffsetDateTime.now(clock)));
 	}
 
@@ -49,21 +50,21 @@ public class IndividualAnswerDeletionService {
 	public void deleteAnswer(String id, AuthenticatedUser user) {
 		requireActive(user);
 		String assignmentId = answerRepository.findAssignmentId(id)
-		    .orElseThrow(() -> new ApiException(ErrorCode.ANSWER_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.ANSWER_NOT_FOUND));
 		Assignment assignment = assignmentRepository.findByIdForUpdate(assignmentId).orElseThrow();
 		if (!assignment.isChildAuthor(user.userId(), user.role())) {
-			throw new ApiException(ErrorCode.RESOURCE_ACCESS_DENIED);
+			throw new BusinessException(ErrorCode.RESOURCE_ACCESS_DENIED);
 		}
 		ChildAnswer answer = answerRepository.findByIdForUpdate(id).orElseThrow();
 		if (answer.isDeleted())
-			throw new ApiException(ErrorCode.ANSWER_NOT_FOUND);
+			throw new BusinessException(ErrorCode.ANSWER_NOT_FOUND);
 		deletionQueue.enqueue(answer.deletePersonalData(OffsetDateTime.now(clock)));
 	}
 
 	private void requireActive(AuthenticatedUser user) {
-		if (!userRepository.findByIdForUpdate(user.userId()).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHORIZED))
-		    .isActive()) {
-			throw new ApiException(ErrorCode.UNAUTHORIZED);
+		if (!userRepository.findByIdForUpdate(user.userId())
+		    .orElseThrow(() -> new AuthenticationFailureException(ErrorCode.UNAUTHORIZED)).isActive()) {
+			throw new AuthenticationFailureException(ErrorCode.UNAUTHORIZED);
 		}
 	}
 }

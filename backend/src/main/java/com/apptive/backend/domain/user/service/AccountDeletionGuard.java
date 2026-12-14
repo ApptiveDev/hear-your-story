@@ -2,7 +2,7 @@ package com.apptive.backend.domain.user.service;
 
 import org.springframework.stereotype.Component;
 
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.domain.user.entity.AccountDeletionStatus;
 import com.apptive.backend.domain.user.entity.AuthProvider;
@@ -21,7 +21,7 @@ public class AccountDeletionGuard {
 		String authSubjectHash = authSubjectHasher.hash(authSubject);
 		if (deletionRequestRepository.existsByAuthProviderAndAuthSubjectHashAndStatus(authProvider, authSubjectHash,
 		    AccountDeletionStatus.PROCESSING)) {
-			throw new ApiException(ErrorCode.ACCOUNT_DELETION_IN_PROGRESS);
+			throw new BusinessException(ErrorCode.ACCOUNT_DELETION_IN_PROGRESS);
 		}
 	}
 }

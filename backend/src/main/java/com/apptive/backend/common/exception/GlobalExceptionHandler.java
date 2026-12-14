@@ -24,14 +24,27 @@ public class GlobalExceptionHandler {
 
 	private final ApiErrorFactory apiErrorFactory;
 
-	@ExceptionHandler(ApiException.class)
-	public ResponseEntity<ApiErrorResponse> handleApiException(ApiException exception, HttpServletRequest request) {
-		ErrorCode errorCode = exception.getErrorCode();
-		if (errorCode.status().is5xxServerError()) {
-			FailureLogger.error("HTTP", errorCode.name(), exception);
-		}
-		return ResponseEntity.status(errorCode.status())
-		    .body(apiErrorFactory.create(request, errorCode, exception.getMessage(), List.of()));
+	@ExceptionHandler(BusinessException.class)
+	public ResponseEntity<ApiErrorResponse> handleBusiness(BusinessException exception, HttpServletRequest request) {
+		return errorResponse(exception.getErrorCode(), request);
+	}
+
+	@ExceptionHandler(AuthenticationFailureException.class)
+	public ResponseEntity<ApiErrorResponse> handleAuthentication(AuthenticationFailureException exception,
+	    HttpServletRequest request) {
+		return errorResponse(exception.getErrorCode(), request);
+	}
+
+	@ExceptionHandler(RequestValidationException.class)
+	public ResponseEntity<ApiErrorResponse> handleRequestValidation(RequestValidationException exception,
+	    HttpServletRequest request) {
+		return errorResponse(exception.getErrorCode(), request);
+	}
+
+	@ExceptionHandler(StorageException.class)
+	public ResponseEntity<ApiErrorResponse> handleStorage(StorageException exception, HttpServletRequest request) {
+		FailureLogger.error("HTTP", ErrorCode.STORAGE_ERROR.name(), exception);
+		return errorResponse(ErrorCode.STORAGE_ERROR, request);
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
@@ -94,6 +107,11 @@ public class GlobalExceptionHandler {
 
 		return ResponseEntity.status(ErrorCode.INTERNAL_ERROR.status()).body(
 		    apiErrorFactory.create(request, ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message(), List.of()));
+	}
+
+	private ResponseEntity<ApiErrorResponse> errorResponse(ErrorCode errorCode, HttpServletRequest request) {
+		return ResponseEntity.status(errorCode.status())
+		    .body(apiErrorFactory.create(request, errorCode, errorCode.message(), List.of()));
 	}
 
 	private FieldErrorResponse toFieldErrorResponse(FieldError fieldError) {
