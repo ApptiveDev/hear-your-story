@@ -14,8 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.common.exception.RequestValidationException;
 import com.apptive.backend.domain.answer.entity.ChildAnswer;
 import com.apptive.backend.domain.answer.repository.ChildAnswerRepository;
 import com.apptive.backend.domain.assignment.entity.Assignment;
@@ -57,7 +58,7 @@ public class StoryService {
 
 		int limit = requestedLimit == null ? DEFAULT_LIMIT : requestedLimit;
 		if (limit < 1 || limit > MAX_LIMIT) {
-			throw new ApiException(ErrorCode.VALIDATION_ERROR);
+			throw new RequestValidationException(ErrorCode.VALIDATION_ERROR);
 		}
 		requirePairHistory(authenticatedUser.userId());
 		StoryCursor cursor = StoryCursor.decode(encodedCursor);
@@ -79,7 +80,7 @@ public class StoryService {
 	private StoryPageResponse getStoriesByMonth(String month, String encodedCursor, Integer requestedLimit,
 	    AuthenticatedUser authenticatedUser) {
 		if (encodedCursor != null || requestedLimit != null) {
-			throw new ApiException(ErrorCode.VALIDATION_ERROR);
+			throw new RequestValidationException(ErrorCode.VALIDATION_ERROR);
 		}
 
 		YearMonth yearMonth;
@@ -89,7 +90,7 @@ public class StoryService {
 			}
 			yearMonth = YearMonth.parse(month, MONTH_FORMATTER);
 		} catch (DateTimeParseException exception) {
-			throw new ApiException(ErrorCode.VALIDATION_ERROR);
+			throw new RequestValidationException(ErrorCode.VALIDATION_ERROR);
 		}
 
 		requirePairHistory(authenticatedUser.userId());
@@ -151,7 +152,7 @@ public class StoryService {
 
 	private void requirePairHistory(String userId) {
 		if (!familyPairRepository.existsAnyByMemberId(userId)) {
-			throw new ApiException(ErrorCode.PAIR_NOT_FOUND);
+			throw new BusinessException(ErrorCode.PAIR_NOT_FOUND);
 		}
 	}
 

@@ -8,8 +8,8 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.apptive.backend.common.exception.ApiException;
 import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.common.exception.RequestValidationException;
 
 @Component
 public class AudioFileValidator {
@@ -19,17 +19,17 @@ public class AudioFileValidator {
 
 	public void validate(MultipartFile file) {
 		if (file == null || file.isEmpty()) {
-			throw new ApiException(ErrorCode.INVALID_AUDIO_FORMAT);
+			throw new RequestValidationException(ErrorCode.INVALID_AUDIO_FORMAT);
 		}
 		if (file.getSize() > MAX_SIZE_BYTES) {
-			throw new ApiException(ErrorCode.AUDIO_FILE_TOO_LARGE);
+			throw new RequestValidationException(ErrorCode.AUDIO_FILE_TOO_LARGE);
 		}
 
 		String filename = file.getOriginalFilename();
 		String contentType = file.getContentType();
 		if (filename == null || !filename.toLowerCase(Locale.ROOT).endsWith(".m4a") || contentType == null
 		    || !ALLOWED_CONTENT_TYPES.contains(contentType.toLowerCase(Locale.ROOT)) || !hasIsoBaseMediaHeader(file)) {
-			throw new ApiException(ErrorCode.INVALID_AUDIO_FORMAT);
+			throw new RequestValidationException(ErrorCode.INVALID_AUDIO_FORMAT);
 		}
 	}
 
@@ -41,7 +41,7 @@ public class AudioFileValidator {
 			}
 			return header[4] == 'f' && header[5] == 't' && header[6] == 'y' && header[7] == 'p';
 		} catch (IOException exception) {
-			throw new ApiException(ErrorCode.INVALID_AUDIO_FORMAT);
+			throw new RequestValidationException(ErrorCode.INVALID_AUDIO_FORMAT);
 		}
 	}
 }

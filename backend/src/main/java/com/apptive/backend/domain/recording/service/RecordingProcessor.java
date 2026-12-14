@@ -6,8 +6,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-import com.apptive.backend.common.exception.ApiException;
 import com.apptive.backend.common.exception.FailureLogger;
+import com.apptive.backend.common.exception.StorageException;
 import com.apptive.backend.infra.storage.RecordingStorage;
 
 @Component
@@ -49,7 +49,7 @@ public class RecordingProcessor {
 			byte[] audio = recordingStorage.read(source.objectKey());
 			transcript = speechTranscriber
 			    .transcribe(new AudioSource(audio, source.originalFilename(), source.contentType()));
-		} catch (ApiException exception) {
+		} catch (StorageException exception) {
 			fail(event, "STT", "STORAGE_READ_FAILED", exception);
 			return;
 		} catch (AudioProcessingException exception) {

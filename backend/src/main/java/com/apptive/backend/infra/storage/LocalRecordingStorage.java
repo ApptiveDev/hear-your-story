@@ -13,8 +13,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.apptive.backend.common.exception.ApiException;
-import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.common.exception.StorageException;
 import com.apptive.backend.infra.diagnostics.DependencyFailures;
 
@@ -84,7 +82,7 @@ public class LocalRecordingStorage implements RecordingStorage {
 	private Path resolveSafely(String objectKey) {
 		Path resolved = rootDirectory.resolve(objectKey).normalize();
 		if (!resolved.startsWith(rootDirectory)) {
-			throw new ApiException(ErrorCode.STORAGE_ERROR);
+			throw new StorageException();
 		}
 		return resolved;
 	}

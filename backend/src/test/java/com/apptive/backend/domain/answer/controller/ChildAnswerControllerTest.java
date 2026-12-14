@@ -1,5 +1,6 @@
 package com.apptive.backend.domain.answer.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.JwtTokenProvider;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.domain.answer.repository.ChildAnswerRepository;
 import com.apptive.backend.domain.assignment.entity.Assignment;
 import com.apptive.backend.domain.assignment.repository.AssignmentRepository;
@@ -105,7 +107,8 @@ class ChildAnswerControllerTest {
 		        "audio/mp4", 12, "locked-upload", "locked-version", now));
 
 		putAnswer(child, assignment.getId(), "공개 후 수정").andExpect(status().isConflict())
-		    .andExpect(jsonPath("$.errorCode").value("ANSWER_LOCKED"));
+		    .andExpect(jsonPath("$.errorCode").value("ANSWER_LOCKED")).andExpect(
+		        result -> assertThat(result.getResolvedException()).isExactlyInstanceOf(BusinessException.class));
 	}
 
 	@Test

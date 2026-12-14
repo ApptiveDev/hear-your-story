@@ -12,7 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.auth.dto.LoginChallengeResponse;
@@ -41,7 +41,7 @@ public class LoginChallengeService {
 	public void consume(String challengeId, String verifiedNonce) {
 		if (verifiedNonce == null || verifiedNonce.length() != 43
 		    || repository.consume(challengeId, hash(verifiedNonce), OffsetDateTime.now(clock)) != 1) {
-			throw new ApiException(ErrorCode.KAKAO_ID_TOKEN_INVALID);
+			throw new AuthenticationFailureException(ErrorCode.KAKAO_ID_TOKEN_INVALID);
 		}
 	}
 	@Scheduled(fixedDelayString = "60000", initialDelayString = "60000")

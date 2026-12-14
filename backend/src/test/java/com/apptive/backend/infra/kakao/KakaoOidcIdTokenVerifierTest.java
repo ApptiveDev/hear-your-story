@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
 import com.apptive.backend.common.exception.ErrorCode;
 
 class KakaoOidcIdTokenVerifierTest {
@@ -42,7 +42,8 @@ class KakaoOidcIdTokenVerifierTest {
 	void mapsDecoderFailureWithoutExposingDetails() {
 		when(jwtDecoder.decode("invalid-token")).thenThrow(new BadJwtException("raw decoder detail"));
 
-		assertThatThrownBy(() -> verifier.verify("invalid-token")).isInstanceOfSatisfying(ApiException.class,
+		assertThatThrownBy(() -> verifier.verify("invalid-token")).isInstanceOfSatisfying(
+		    AuthenticationFailureException.class,
 		    exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.KAKAO_ID_TOKEN_INVALID));
 	}
 }

@@ -5,8 +5,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Base64;
 
-import com.apptive.backend.common.exception.ApiException;
 import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.common.exception.RequestValidationException;
 
 record StoryCursor(LocalDate assignedDate, String assignmentId) {
 
@@ -22,7 +22,7 @@ record StoryCursor(LocalDate assignedDate, String assignmentId) {
 			}
 			return new StoryCursor(LocalDate.parse(decoded.substring(0, separator)), decoded.substring(separator + 1));
 		} catch (IllegalArgumentException | DateTimeParseException exception) {
-			throw new ApiException(ErrorCode.VALIDATION_ERROR);
+			throw new RequestValidationException(ErrorCode.VALIDATION_ERROR);
 		}
 	}
 

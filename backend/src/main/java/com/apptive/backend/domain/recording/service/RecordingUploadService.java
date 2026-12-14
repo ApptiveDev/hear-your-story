@@ -11,8 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.common.exception.RequestValidationException;
 import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.answer.repository.ChildAnswerRepository;
 import com.apptive.backend.domain.assignment.entity.Assignment;
@@ -46,26 +47,26 @@ public class RecordingUploadService {
 	public RecordingUploadResponse put(String assignmentId, MultipartFile audioFile, String idempotencyKey,
 	    AuthenticatedUser authenticatedUser) {
 		if (authenticatedUser.role() != Role.PARENT) {
-			throw new ApiException(ErrorCode.ROLE_NOT_ALLOWED);
+			throw new BusinessException(ErrorCode.ROLE_NOT_ALLOWED);
 		}
 
 		FamilyPair activePair = activePairAccessService.lockForSubmission(authenticatedUser);
 		Assignment assignment = assignmentRepository.findByIdForUpdate(assignmentId)
-		    .orElseThrow(() -> new ApiException(ErrorCode.ASSIGNMENT_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.ASSIGNMENT_NOT_FOUND));
 		if (!assignment.getFamilyPair().getId().equals(activePair.getId())
 		    || !assignment.belongsToParent(authenticatedUser.userId())) {
-			throw new ApiException(ErrorCode.PAIR_ACCESS_DENIED);
+			throw new BusinessException(ErrorCode.PAIR_ACCESS_DENIED);
 		}
 
 		String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
 		Recording existing = recordingRepository.findByAssignment_Id(assignmentId).orElse(null);
 		if (existing != null && existing.isDeleted())
-			throw new ApiException(ErrorCode.ANSWER_LOCKED);
+			throw new BusinessException(ErrorCode.ANSWER_LOCKED);
 		if (existing != null && normalizedKey != null && Objects.equals(existing.getIdempotencyKey(), normalizedKey)) {
 			return toResponse(existing);
 		}
 		if (existing != null && childAnswerRepository.findByAssignment_Id(assignmentId).isPresent()) {
-			throw new ApiException(ErrorCode.ANSWER_LOCKED);
+			throw new BusinessException(ErrorCode.ANSWER_LOCKED);
 		}
 
 		audioFileValidator.validate(audioFile);
@@ -101,7 +102,7 @@ public class RecordingUploadService {
 		}
 		String normalized = idempotencyKey.trim();
 		if (normalized.length() > 100) {
-			throw new ApiException(ErrorCode.VALIDATION_ERROR);
+			throw new RequestValidationException(ErrorCode.VALIDATION_ERROR);
 		}
 		return normalized;
 	}

@@ -5,17 +5,32 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.common.exception.FailureLogger;
+import com.apptive.backend.common.exception.RequestValidationException;
 
 @Order(0)
 @RestControllerAdvice(assignableTypes = WebDeletionController.class)
 public class WebDeletionExceptionHandler {
 
-	@ExceptionHandler(ApiException.class)
-	public ResponseEntity<String> apiError(ApiException exception) {
-		ErrorCode code = exception.getErrorCode();
+	@ExceptionHandler(BusinessException.class)
+	public ResponseEntity<String> businessError(BusinessException exception) {
+		return errorPage(exception.getErrorCode());
+	}
+
+	@ExceptionHandler(AuthenticationFailureException.class)
+	public ResponseEntity<String> authenticationError(AuthenticationFailureException exception) {
+		return errorPage(exception.getErrorCode());
+	}
+
+	@ExceptionHandler(RequestValidationException.class)
+	public ResponseEntity<String> validationError(RequestValidationException exception) {
+		return errorPage(exception.getErrorCode());
+	}
+
+	private ResponseEntity<String> errorPage(ErrorCode code) {
 		String text = switch (code) {
 			case USER_NOT_FOUND -> "이 카카오 계정에 연결된 가입 정보를 찾지 못했어요. 가입했던 계정인지 확인해 주세요.";
 			case ACCOUNT_DELETION_IN_PROGRESS -> "이미 삭제를 처리하고 있어요. 파일과 외부 연결 삭제는 자동 재시도돼요.";

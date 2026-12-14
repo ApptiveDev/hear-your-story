@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import com.apptive.backend.common.auth.JwtTokenProvider;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.domain.auth.dto.LoginChallengeResponse;
 import com.apptive.backend.domain.auth.repository.LoginChallengeRepository;
@@ -170,7 +170,7 @@ class AuthControllerTest {
 	@Test
 	void invalidKakaoIdTokenReturnsContractError() throws Exception {
 		when(kakaoIdTokenVerifier.verify("invalid-id-token"))
-		    .thenThrow(new ApiException(ErrorCode.KAKAO_ID_TOKEN_INVALID));
+		    .thenThrow(new AuthenticationFailureException(ErrorCode.KAKAO_ID_TOKEN_INVALID));
 
 		login("invalid-id-token").andExpect(status().isUnauthorized())
 		    .andExpect(jsonPath("$.errorCode").value("KAKAO_ID_TOKEN_INVALID"))
@@ -261,7 +261,7 @@ class AuthControllerTest {
 				try {
 					challenges.consume(challenge.challengeId(), challenge.nonce());
 					return true;
-				} catch (ApiException exception) {
+				} catch (AuthenticationFailureException exception) {
 					return false;
 				}
 			};

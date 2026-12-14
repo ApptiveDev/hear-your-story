@@ -276,10 +276,26 @@ Configuration의 Environment variables에 넣지 않았다면 기본값으로 �
 사용자에게 보낼 API 오류와 서버에서 원인을 진단할 정보를 분리한다.
 API 요청·응답 계약은 변경하지 않는다.
 
+예외는 공통 부모 대신 발생 원인에 따라 구분하며 모두 `RuntimeException`을 직접 상속한다.
+
+| 예외 | 책임 |
+|---|---|
+| `BusinessException` | 업무 상태·역할·소유권·리소스 조건에 따른 거절 |
+| `AuthenticationFailureException` | 사용자 신원·토큰 검증 실패 |
+| `RequestValidationException` | 직접 서비스 호출을 포함한 요청값·파일 검증 실패 |
+| `StorageException` | 저장소 기술 장애. 원본 원인은 `DependencyException`으로 연결 |
+| `AudioProcessingException` | STT·LLM·TTS 실패 단계와 실패 코드 |
+
+앞의 세 예외는 HTTP 처리기가 기존 `ApiErrorFactory`로 공통 응답을 만든다.
+Spring Security 필터의 인증·인가 실패는 기존 entry point와 access denied handler가 처리한다.
+탈퇴 웹페이지는 같은 예외를 HTML로 변환하며, 백그라운드 작업은 처리기가 실패 상태를 저장한다.
+`StorageException`과 예상하지 못한 서버 오류, 백그라운드 처리 실패는 기존 `FailureLogger`를 통해
+안전한 로그와 Sentry 이벤트를 남긴다. 일반적인 사용자 요청 거절은 장애로 보고하지 않는다.
+
 ```text
 R2 / 로컬 파일 / OpenAI 원본 오류
   → DependencyException: 공급자·작업·상태·허용된 오류 코드·원인 분류 + 원본 cause
-  → 저장소는 StorageException(ApiException), 음성 처리는 AudioProcessingException
+  → 저장소는 StorageException, 음성 처리는 AudioProcessingException
   → HTTP 공통 처리기 / STT·LLM·TTS 작업 처리기에서 FailureLogger 호출
   → 안전한 로그 + 기존 API 응답 또는 DB 처리 실패 상태
 ```

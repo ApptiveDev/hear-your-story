@@ -7,7 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.domain.user.dto.AccountDeletionResponse;
 import com.apptive.backend.domain.user.entity.AuthProvider;
@@ -38,7 +39,7 @@ public class WebDeletionService {
 	public AccountDeletionResponse confirm(WebDeletionIdentity identity, String displayedUserId) {
 		User user = requireUser(identity);
 		if (!user.getId().equals(displayedUserId)) {
-			throw new ApiException(ErrorCode.UNAUTHORIZED);
+			throw new AuthenticationFailureException(ErrorCode.UNAUTHORIZED);
 		}
 		return deletion.requestDeletion(new AuthenticatedUser(user.getId(), user.getRole()));
 	}
@@ -47,11 +48,11 @@ public class WebDeletionService {
 		if (identity == null || identity.subject() == null || identity.subject().isBlank()
 		    || identity.verifiedAt() == null || identity.verifiedAt().isAfter(clock.instant())
 		    || !clock.instant().isBefore(identity.verifiedAt().plus(Duration.ofMinutes(10)))) {
-			throw new ApiException(ErrorCode.UNAUTHORIZED);
+			throw new AuthenticationFailureException(ErrorCode.UNAUTHORIZED);
 		}
 		guard.requireNotProcessing(AuthProvider.KAKAO, identity.subject());
 		return users.findByAuthProviderAndAuthSubject(AuthProvider.KAKAO, identity.subject()).filter(User::isActive)
-		    .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 	}
 
 	public record Preview(String userId, String name, Role role) {

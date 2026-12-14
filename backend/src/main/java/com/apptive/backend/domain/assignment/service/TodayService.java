@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.answer.entity.ChildAnswer;
@@ -52,7 +52,7 @@ public class TodayService {
 	@Transactional
 	public TodayResponse getToday(AuthenticatedUser authenticatedUser) {
 		FamilyPair familyPair = familyPairRepository.findActiveByMemberIdForUpdate(authenticatedUser.userId())
-		    .orElseThrow(() -> new ApiException(ErrorCode.PAIR_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.PAIR_NOT_FOUND));
 		LocalDate today = LocalDate.now(clock);
 		Assignment assignment = assignmentRepository.findByFamilyPair_IdAndAssignedDate(familyPair.getId(), today)
 		    .orElseGet(() -> createAssignment(familyPair, today));

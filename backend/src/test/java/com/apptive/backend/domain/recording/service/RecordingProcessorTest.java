@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -20,8 +21,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
-import com.apptive.backend.common.exception.ApiException;
-import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.common.exception.StorageException;
+import com.apptive.backend.infra.diagnostics.DependencyFailures;
+import com.apptive.backend.infra.monitoring.SentryFailureReporter;
 import com.apptive.backend.infra.storage.RecordingStorage;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -80,14 +82,32 @@ class RecordingProcessorTest {
 	}
 
 	@Test
-	void storageReadFailureIsSavedAsSttFailure() {
-		when(recordingStorage.read("recordings/rec_123/audio.m4a"))
-		    .thenThrow(new ApiException(ErrorCode.STORAGE_ERROR));
+	void storageReadFailureIsSavedAsSttFailure(CapturedOutput output) {
+		try (var sentry = mockStatic(SentryFailureReporter.class)) {
+			var failure = new StorageException(DependencyFailures.wrap("LOCAL", "READ_AUDIO",
+			    new java.nio.file.NoSuchFileException("private-object-key")));
+			when(recordingStorage.read("recordings/rec_123/audio.m4a")).thenThrow(failure);
 
+			processor.process(event);
+
+			verify(statusService).markFailed("rec_123", "version-1", "STT", "STORAGE_READ_FAILED");
+			verify(speechTranscriber, never()).transcribe(any());
+			assertThat(output.getOut())
+			    .contains("failureCode=STORAGE_READ_FAILED", "provider=LOCAL", "operation=READ_AUDIO")
+			    .doesNotContain("private-object-key");
+			sentry.verify(() -> SentryFailureReporter.capture(org.mockito.ArgumentMatchers.eq("STT"),
+			    org.mockito.ArgumentMatchers.eq("STORAGE_READ_FAILED"), any(String.class),
+			    org.mockito.ArgumentMatchers.same(failure)));
+			sentry.verifyNoMoreInteractions();
+		}
+	}
+
+	@Test
+	void unexpectedSttFailureIsNotClassifiedAsStorageFailure() {
+		when(speechTranscriber.transcribe(any(AudioSource.class))).thenThrow(new IllegalStateException("unexpected"));
 		processor.process(event);
-
-		verify(statusService).markFailed("rec_123", "version-1", "STT", "STORAGE_READ_FAILED");
-		verify(speechTranscriber, never()).transcribe(any());
+		verify(statusService).markFailed("rec_123", "version-1", "STT", "STT_PROCESSING_FAILED");
+		verify(storySummarizer, never()).summarize(any());
 	}
 
 	@Test

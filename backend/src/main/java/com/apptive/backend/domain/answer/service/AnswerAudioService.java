@@ -4,7 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.domain.answer.dto.AnswerAudioResponse;
 import com.apptive.backend.domain.answer.entity.ChildAnswer;
@@ -28,17 +28,17 @@ public class AnswerAudioService {
 
 	public AnswerAudioResponse get(String answerId, AuthenticatedUser authenticatedUser) {
 		if (authenticatedUser.role() != Role.PARENT) {
-			throw new ApiException(ErrorCode.ROLE_NOT_ALLOWED);
+			throw new BusinessException(ErrorCode.ROLE_NOT_ALLOWED);
 		}
 		ChildAnswer answer = childAnswerRepository.findByIdWithAssignment(answerId)
-		    .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 		if (!answer.getAssignment().belongsToParent(authenticatedUser.userId())) {
-			throw new ApiException(ErrorCode.PAIR_ACCESS_DENIED);
+			throw new BusinessException(ErrorCode.PAIR_ACCESS_DENIED);
 		}
 		if (answer.isDeleted())
-			throw new ApiException(ErrorCode.ANSWER_NOT_FOUND);
+			throw new BusinessException(ErrorCode.ANSWER_NOT_FOUND);
 		if (recordingRepository.findByAssignment_Id(answer.getAssignment().getId()).isEmpty()) {
-			throw new ApiException(ErrorCode.PAIR_ACCESS_DENIED);
+			throw new BusinessException(ErrorCode.PAIR_ACCESS_DENIED);
 		}
 
 		SignedAudioUrl signedAudio = null;

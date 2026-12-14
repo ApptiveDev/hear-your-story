@@ -9,8 +9,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
+import com.apptive.backend.common.exception.RequestValidationException;
 import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.answer.dto.ChildAnswerResponse;
 import com.apptive.backend.domain.answer.entity.ChildAnswer;
@@ -43,27 +44,27 @@ public class ChildAnswerService {
 	@Transactional
 	public ChildAnswerResponse put(String assignmentId, String rawText, AuthenticatedUser authenticatedUser) {
 		if (authenticatedUser.role() != Role.CHILD) {
-			throw new ApiException(ErrorCode.ROLE_NOT_ALLOWED);
+			throw new BusinessException(ErrorCode.ROLE_NOT_ALLOWED);
 		}
 
 		FamilyPair activePair = activePairAccessService.lockForSubmission(authenticatedUser);
 		Assignment assignment = assignmentRepository.findByIdForUpdate(assignmentId)
-		    .orElseThrow(() -> new ApiException(ErrorCode.ASSIGNMENT_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.ASSIGNMENT_NOT_FOUND));
 		if (!assignment.getFamilyPair().getId().equals(activePair.getId())
 		    || !assignment.belongsToChild(authenticatedUser.userId())) {
-			throw new ApiException(ErrorCode.PAIR_ACCESS_DENIED);
+			throw new BusinessException(ErrorCode.PAIR_ACCESS_DENIED);
 		}
 
 		String text = rawText.trim();
 		if (text.isEmpty() || text.length() > MAX_TEXT_LENGTH) {
-			throw new ApiException(ErrorCode.VALIDATION_ERROR);
+			throw new RequestValidationException(ErrorCode.VALIDATION_ERROR);
 		}
 
 		ChildAnswer existing = childAnswerRepository.findByAssignment_Id(assignmentId).orElse(null);
 		if (existing != null && existing.isDeleted())
-			throw new ApiException(ErrorCode.ANSWER_LOCKED);
+			throw new BusinessException(ErrorCode.ANSWER_LOCKED);
 		if (existing != null && recordingRepository.findByAssignment_Id(assignmentId).isPresent()) {
-			throw new ApiException(ErrorCode.ANSWER_LOCKED);
+			throw new BusinessException(ErrorCode.ANSWER_LOCKED);
 		}
 
 		OffsetDateTime now = OffsetDateTime.now(clock);

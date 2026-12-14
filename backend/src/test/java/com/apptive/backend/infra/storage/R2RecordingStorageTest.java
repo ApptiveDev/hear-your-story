@@ -21,9 +21,9 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
-import com.apptive.backend.common.exception.ApiException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.common.exception.FailureLogger;
+import com.apptive.backend.common.exception.StorageException;
 
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.core.ResponseBytes;
@@ -75,9 +75,9 @@ class R2RecordingStorageTest {
 		    .thenThrow(failure);
 		MockMultipartFile file = new MockMultipartFile("audioFile", "answer.m4a", "audio/mp4", new byte[]{1});
 
-		ApiException result = catchThrowableOfType(() -> storage.store("rec_private", file), ApiException.class);
+		StorageException result = catchThrowableOfType(() -> storage.store("rec_private", file),
+		    StorageException.class);
 
-		assertThat(result.getErrorCode()).isEqualTo(ErrorCode.STORAGE_ERROR);
 		assertThat(result).hasRootCause(failure).hasMessage(ErrorCode.STORAGE_ERROR.message());
 		FailureLogger.error("HTTP", "STORAGE_ERROR", result);
 		assertThat(output.getOut())

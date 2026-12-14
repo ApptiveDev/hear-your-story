@@ -6,7 +6,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
 
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.AuthenticationFailureException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.domain.auth.service.KakaoIdTokenVerifier;
 import com.apptive.backend.domain.auth.service.KakaoIdentity;
@@ -27,7 +27,7 @@ public class KakaoOidcIdTokenVerifier implements KakaoIdTokenVerifier {
 			Object nonce = jwt.getClaims().get("nonce");
 			return new KakaoIdentity(jwt.getSubject(), nonce instanceof String value ? value : null);
 		} catch (JwtException | IllegalArgumentException exception) {
-			throw new ApiException(ErrorCode.KAKAO_ID_TOKEN_INVALID);
+			throw new AuthenticationFailureException(ErrorCode.KAKAO_ID_TOKEN_INVALID);
 		}
 	}
 }

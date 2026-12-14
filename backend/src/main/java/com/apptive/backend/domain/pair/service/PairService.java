@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.pair.dto.InvitationResponse;
@@ -43,7 +43,7 @@ public class PairService {
 		requireRole(authenticatedUser, Role.CHILD);
 		User child = findUser(authenticatedUser.userId());
 		if (familyPairRepository.existsActiveByMemberId(child.getId())) {
-			throw new ApiException(ErrorCode.ALREADY_PAIRED);
+			throw new BusinessException(ErrorCode.ALREADY_PAIRED);
 		}
 
 		OffsetDateTime now = OffsetDateTime.now(clock);
@@ -59,22 +59,22 @@ public class PairService {
 		requireRole(authenticatedUser, Role.PARENT);
 		User parent = findUser(authenticatedUser.userId());
 		if (familyPairRepository.existsActiveByMemberId(parent.getId())) {
-			throw new ApiException(ErrorCode.ALREADY_PAIRED);
+			throw new BusinessException(ErrorCode.ALREADY_PAIRED);
 		}
 
 		PairInvitation invitation = invitationRepository.findByInviteCodeForUpdate(inviteCode)
-		    .orElseThrow(() -> new ApiException(ErrorCode.INVITE_CODE_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.INVITE_CODE_NOT_FOUND));
 		if (invitation.isUsed()) {
-			throw new ApiException(ErrorCode.INVITE_CODE_USED);
+			throw new BusinessException(ErrorCode.INVITE_CODE_USED);
 		}
 
 		OffsetDateTime now = OffsetDateTime.now(clock);
 		if (invitation.isExpiredAt(now)) {
-			throw new ApiException(ErrorCode.INVITE_CODE_EXPIRED);
+			throw new BusinessException(ErrorCode.INVITE_CODE_EXPIRED);
 		}
 		User child = invitation.getChild();
 		if (familyPairRepository.existsActiveByMemberId(child.getId())) {
-			throw new ApiException(ErrorCode.ALREADY_PAIRED);
+			throw new BusinessException(ErrorCode.ALREADY_PAIRED);
 		}
 
 		FamilyPair pair = familyPairRepository.save(new FamilyPair(idGenerator.generate("pair"), parent, child, now));
@@ -83,12 +83,12 @@ public class PairService {
 	}
 
 	private User findUser(String userId) {
-		return userRepository.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+		return userRepository.findById(userId).orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 	}
 
 	private void requireRole(AuthenticatedUser user, Role requiredRole) {
 		if (user.role() != requiredRole) {
-			throw new ApiException(ErrorCode.ROLE_NOT_ALLOWED);
+			throw new BusinessException(ErrorCode.ROLE_NOT_ALLOWED);
 		}
 	}
 

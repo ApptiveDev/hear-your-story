@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
-import com.apptive.backend.common.exception.ApiException;
+import com.apptive.backend.common.exception.BusinessException;
 import com.apptive.backend.common.exception.ErrorCode;
 import com.apptive.backend.domain.recording.dto.RecordingStatusResponse;
 import com.apptive.backend.domain.recording.entity.ProcessingStatus;
@@ -27,14 +27,14 @@ public class RecordingStatusService {
 
 	public RecordingStatusResponse get(String recordingId, AuthenticatedUser authenticatedUser) {
 		if (authenticatedUser.role() != Role.PARENT) {
-			throw new ApiException(ErrorCode.ROLE_NOT_ALLOWED);
+			throw new BusinessException(ErrorCode.ROLE_NOT_ALLOWED);
 		}
 		Recording recording = find(recordingId);
 		if (!recording.getAssignment().belongsToParent(authenticatedUser.userId())) {
-			throw new ApiException(ErrorCode.PAIR_ACCESS_DENIED);
+			throw new BusinessException(ErrorCode.PAIR_ACCESS_DENIED);
 		}
 		if (recording.isDeleted())
-			throw new ApiException(ErrorCode.RECORDING_NOT_FOUND);
+			throw new BusinessException(ErrorCode.RECORDING_NOT_FOUND);
 		return toResponse(recording);
 	}
 
@@ -98,12 +98,12 @@ public class RecordingStatusService {
 
 	private Recording find(String recordingId) {
 		return recordingRepository.findById(recordingId)
-		    .orElseThrow(() -> new ApiException(ErrorCode.RECORDING_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.RECORDING_NOT_FOUND));
 	}
 
 	private Recording findForUpdate(String recordingId) {
 		return recordingRepository.findByIdForUpdate(recordingId)
-		    .orElseThrow(() -> new ApiException(ErrorCode.RECORDING_NOT_FOUND));
+		    .orElseThrow(() -> new BusinessException(ErrorCode.RECORDING_NOT_FOUND));
 	}
 
 	private boolean isCurrent(Recording recording, String version) {
