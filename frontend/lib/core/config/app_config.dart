@@ -4,7 +4,7 @@ class AppConfig {
     defaultValue: 'http://10.0.2.2:8080/api/v1',
   );
 
-  // 백엔드 준비 전에는 true로 Mock 사용
+  // 기본 실행은 외부 서버 없이 화면을 확인하는 Mock 모드다.
   static const useMock = bool.fromEnvironment('USE_MOCK', defaultValue: true);
 
   // 월별 API는 구현되어 있다. 대상 서버 배포를 확인한 빌드에서 명시적으로 켠다.
@@ -26,8 +26,8 @@ class AppConfig {
     defaultValue: useMock,
   );
 
-  // 회원 탈퇴(DELETE /users/me)는 아직 초안이라 서버에 endpoint가 없다.
-  // 백엔드가 준비되기 전에는 실제 서버로 부르지 않고 Mock에서만 탈퇴 메뉴를 연다.
+  // 회원 탈퇴 API와 앱 연동은 구현되어 있다. 메뉴 노출은 이 빌드 플래그로 제어한다.
+  // 실제 API 모드에서는 기본 false이며, 대상 서버 배포·연동 확인 후 명시적으로 켠다.
   static const accountDeletionApi = bool.fromEnvironment(
     'ACCOUNT_DELETION_API',
     defaultValue: useMock,

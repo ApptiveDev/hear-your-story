@@ -11,10 +11,10 @@ abstract class StoriesDataSource {
   /// [month]는 `YYYY-MM`. 계약상 cursor·limit과 함께 보내지 않는다.
   Future<Map<String, dynamic>> fetchStoriesByMonth(String month);
 
-  /// 부모 본인의 녹음을 지운다. (계약 5.12 초안)
+  /// 부모 본인의 녹음을 지운다. (계약 5.12)
   Future<void> deleteRecording(String recordingId);
 
-  /// 자녀 본인의 답을 지운다. (계약 5.15 초안)
+  /// 자녀 본인의 답을 지운다. (계약 5.15)
   Future<void> deleteAnswer(String answerId);
 }
 

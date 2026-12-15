@@ -1,4 +1,4 @@
-/// 답변을 아직 볼 수 있는지, 작성자가 지워서 없는지 (계약 `AnswerAvailability`, 초안)
+/// 답변을 아직 볼 수 있는지, 작성자가 지워서 없는지 (계약 `AnswerAvailability`)
 enum AnswerAvailability {
   available,
   deleted;

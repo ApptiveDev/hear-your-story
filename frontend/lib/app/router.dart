@@ -24,7 +24,7 @@ import '../core/widgets/app_tab_shell.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   const demo = String.fromEnvironment('PART_B_DEMO');
   return GoRouter(
-    // 홈 완성 전 B 단독 확인용. 실제 API·release에서는 적용하지 않는다.
+    // debug·Mock 모드의 화면 단독 확인용. 실제 API·release에서는 적용하지 않는다.
     initialLocation: kDebugMode && AppConfig.useMock && demo == 'recording'
         ? '/recording'
         : kDebugMode && AppConfig.useMock && demo == 'answer'
@@ -34,11 +34,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingPage(),
-      ), // A
+      ),
       GoRoute(
         path: '/pairing',
         builder: (context, state) => const PairingPage(),
-      ), // A
+      ),
       GoRoute(
         path: '/recording',
         redirect: (context, state) =>
@@ -52,12 +52,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 : RecordingArgs.demo,
           ),
         ),
-      ), // B
+      ),
       GoRoute(
         path: '/parent-answer',
         builder: (context, state) =>
             const ParentOnlyPage(child: ParentAnswerPage()),
-      ), // B: 부모가 자녀의 글과 TTS를 확인
+      ), // 부모가 자녀의 글과 TTS를 확인
       GoRoute(
         path: '/child-answer',
         // 실제 API 모드에서 args 없이 들어오면 홈으로 돌려보낸다.
@@ -66,7 +66,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => ChildAnswerPage(
           args: state.extra as ChildAnswerArgs? ?? ChildAnswerArgs.demo,
         ),
-      ), // C
+      ),
       // 아래 탭 막대가 붙는 화면들 (Figma Tab/Bar: 홈·책장·달력·마이)
       ShellRoute(
         builder: (context, state, child) =>
@@ -75,14 +75,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/today',
             builder: (context, state) => const TodayPage(),
-          ), // A
+          ),
           GoRoute(
             path: '/stories',
             builder: (context, state) => const StoriesPage(),
             routes: [
               GoRoute(
                 path: 'calendar',
-                // 월별 조회가 확정되기 전 실제 서버에서는 열지 않는다.
+                // 월별 API 배포·연동을 확인하고 기능 플래그를 켠 빌드에서만 연다.
                 redirect: (context, state) =>
                     AppConfig.storiesMonthApi ? null : '/stories',
                 builder: (context, state) => const StoriesCalendarPage(),
@@ -96,7 +96,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
-          ), // C
+          ),
           GoRoute(path: '/my', builder: (context, state) => const MyPage()),
         ],
       ),
@@ -104,11 +104,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/my/privacy',
         builder: (context, state) => const LegalPage(document: privacyPolicy),
-      ), // C
+      ),
       GoRoute(
         path: '/my/terms',
         builder: (context, state) => const LegalPage(document: termsOfService),
-      ), // C
+      ),
       GoRoute(
         path: '/account-deleted',
         builder: (context, state) => const AccountDeletedPage(),
