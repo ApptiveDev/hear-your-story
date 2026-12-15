@@ -164,6 +164,9 @@ flowchart LR
 
 ## 저장소와 개발 문서
 
+문서는 [읽는 순서와 상태 안내](docs/README.md), 기술적 판단은
+[주요 기술적 결정](docs/engineering-decisions.md)에서 확인할 수 있습니다.
+
 ```text
 frontend/        Flutter 앱, Mock 데이터, Android 빌드 스크립트
 backend/         Spring Boot API, DB 마이그레이션, 테스트
