@@ -1,4 +1,7 @@
-# API 계약 v0.8 — 2026-11-27 출시 준비
+# API 계약
+
+문서 정리 기준일: 2026-12-15. 기존 요청·응답·오류·인증 계약은 변경하지 않았다.
+코드 구현 여부와 환경별 배포·실기기 QA 완료 여부는 구분한다.
 
 이 문서는 Flutter와 Spring Boot 사이의 **단일 API 계약(source of truth)**이다.
 프론트는 이 문서의 예시 JSON으로 Mock을 만들고, 백엔드는 동일한 필드와 상태값을
@@ -8,9 +11,8 @@
 
 - Base URL: `/api/v1`
 - 인증: `Authorization: Bearer {accessToken}`
-- Content-Type: 기본 `application/json`, 녹음·사진 업로드는
-  `multipart/form-data`
-- 출시 준비 범위: 월별 지난 이야기, 사진 첨부, 녹음·답변·계정 삭제
+- Content-Type: 기본 `application/json`, 녹음 업로드는 `multipart/form-data`
+- 문서 범위: 모바일 API와 별도 경로의 운영 인터페이스. 사진 기능은 미구현 초안이다.
 
 ## 1. 공개 정책과 미확정 계약
 
@@ -32,26 +34,14 @@ enum이지만 현재 화면에는 건너뛰기 동작을 노출하지 않는다.
 
 ### 1.1 출시 준비 기능 — 개발 초안
 
-다음 기능은 요구사항만 합의한 **미구현 초안**이다. 현재 서버와 앱이 지원하는
-계약으로 간주하지 않는다.
-
-| 기능 | 현재 동작 | 구현 PR에서 함께 변경할 항목 |
-|---|---|---|
-| `PUT /assignments/{assignmentId}/my-photo` | 미구현 | 백엔드 저장·권한·DTO·테스트, 프론트 모델·업로드·Mock·테스트 |
-| `DELETE /assignments/{assignmentId}/my-photo` | 미구현 | 백엔드 삭제·권한·테스트, 프론트 삭제 흐름·Mock·테스트 |
+미구현 사진 제안은 [사진 API 초안](proposals/photo-api.md)으로 분리했다.
+구현·담당자 확인 전 현재 API로 사용하지 않는다.
 
 **답변 삭제 단위 (2026-11-10 개발 회의 결정)**: 부모와 자녀는 각자 **본인 답만
 개별로** 삭제한다. 부모는 본인 녹음(5.12), 자녀는 본인 텍스트 답(5.15)을 지우며,
 하루치 이야기(질문과 양쪽 답)를 한 번에 지우는 기능은 두지 않는다. 한쪽 답을 지워도
 이야기는 지난 이야기·월별 목록에 남고, 지운 쪽 답만 `availability=DELETED`로
 반환한다.
-
-사진에만 쓰이는 `myPhoto`, `partnerPhoto`, `parentPhoto`, `childPhoto`와 관련
-`errorCode`는 초안이다. 개별 답변 삭제는 5.12·5.15, 회원 탈퇴는 5.13을 따른다.
-
-각 기능은 루트 `AGENTS.md`의 API 계약 변경 절차에 따라 `[API]` Issue에 현재·제안
-JSON을 기록하고 프론트·백엔드 담당자가 확인한 뒤, 구현과 같은 PR에서 해당 항목을
-`확정`으로 바꾼다. 사진 초안의 필드·endpoint는 확정 전 사용하지 않는다.
 
 ### 1.2 카카오 로그인·기록 복구 — 확정
 
@@ -209,16 +199,7 @@ STT/LLM이 실패해도 원본 음성은 보존한다. 공개 정책상 상대�
 
 ### 2.9 사진 파일 — 초안, 미구현
 
-- 부모와 자녀는 각 assignment에 본인이 올린 사진을 최대 1장 보관한다.
-- 허용 MIME: `image/jpeg`, `image/png`, `image/webp`
-- 최대 크기: 10 MiB, 한 변 최대 4096px
-- 업로드 필드명: `photoFile`
-- 원본과 썸네일은 비공개 R2 bucket에 저장하고 DB에는 object key만 저장한다.
-- 조회 응답의 `url`, `thumbnailUrl`은 만료 시간이 짧은 signed URL이다. 만료되면
-  원래 조회 API를 다시 호출한다.
-- 공개 전에는 상대방 사진 필드를 생략하고, `REVEALED` 이후 또는 지난 이야기에서만
-  서로의 사진을 반환한다.
-- 커버 플로우는 `thumbnailUrl`을 사용하는 프론트 UI이며 별도 API가 아니다.
+[사진 API 초안](proposals/photo-api.md)을 참고한다. 현재 제공하는 API가 아니다.
 
 ## 3. 상태 enum
 
@@ -236,29 +217,46 @@ STT/LLM이 실패해도 원본 음성은 보존한다. 공개 정책상 상대�
 
 ## 4. 확정 API 목록
 
-| # | 메서드·경로 | 역할 | 용도 |
+경로는 Base URL `/api/v1` 기준이다. 공개·가입용·refresh 인증의 세부 조건은 각 상세 절을 따른다.
+
+| 메서드·경로 | 역할·인증 | 용도 |
+|---|---|---|
+| `GET /health` | 공개 | 서버 상태 |
+| `POST /auth/kakao/challenges` | 공개 | 로그인 일회용 확인값 발급 |
+| `POST /auth/kakao` | 공개 | 카카오 로그인·가입 필요 여부 확인 |
+| `POST /users` | 가입용 토큰 | 카카오 신규 가입 완료 |
+| `POST /auth/refresh` | refresh token | 토큰 회전 갱신 |
+| `POST /auth/logout` | refresh token | 토큰 폐기 |
+| `GET /users/me` | 공통 | 내 계정·연결 상태 복구 |
+| `PATCH /users/me` | 공통 | 내 이름 변경 |
+| `POST /pairs/invitations` | 자녀 | 초대 코드 발급 |
+| `POST /pairs/join` | 부모 | 초대 코드로 연결 |
+| `GET /today` | 공통 | 오늘 질문·제출·공개 상태 |
+| `PUT /assignments/{assignmentId}/parent-recording` | 부모 | 녹음 제출·교체 |
+| `GET /recordings/{recordingId}` | 부모 | STT·LLM 처리 상태 |
+| `PUT /assignments/{assignmentId}/child-answer` | 자녀 | 글 답변 제출·수정 |
+| `GET /answers/{answerId}/audio` | 부모 | 자녀 답변 TTS 조회 |
+| `GET /stories?cursor=&limit=` | 공통 | 지난 이야기 페이지 조회 |
+| `GET /stories?month=YYYY-MM` | 공통 | 지난 이야기 월별 조회 |
+| `DELETE /recordings/{recordingId}` | 본인 작성자 | 부모 녹음 삭제 |
+| `DELETE /answers/{answerId}` | 본인 작성자 | 자녀 답변 삭제 |
+| `DELETE /users/me` | 공통 | 회원 탈퇴 요청 |
+
+`GET /questions/today`와 `GET /today?pairId=`는 사용하지 않는다. Pair는 인증 사용자로부터 결정한다.
+미구현 기능은 확정 목록에 포함하지 않는다.
+
+### 운영 인터페이스 — 모바일 API와 별도
+
+아래 경로에는 `/api/v1` 접두어가 없으며, 모바일 공통 오류 JSON을 적용하지 않는다.
+
+| 서비스 | 경로 | 인증·응답 | 상세 |
 |---|---|---|---|
-| 0 | `GET /health` | 공개 | 서버 상태 확인 |
-| 1 | `POST /users` | 공개 | 간편 가입 및 access token 발급 |
-| 2 | `POST /pairs/invitations` | 자녀 | 초대 코드 발급 |
-| 3 | `POST /pairs/join` | 부모 | 초대 코드로 1:1 연결 |
-| 4 | `GET /today` | 공통 | 오늘 질문·제출·공개 상태 통합 조회 |
-| 5 | `PUT /assignments/{assignmentId}/parent-recording` | 부모 | 녹음 신규 제출·교체 |
-| 6 | `GET /recordings/{recordingId}` | 부모 | STT/LLM 처리 상태 폴링 |
-| 7 | `PUT /assignments/{assignmentId}/child-answer` | 자녀 | 텍스트 답변 신규 제출·수정 |
-| 8 | `GET /answers/{answerId}/audio` | 부모 | 자녀 답변 TTS 상태·재생 URL 조회 |
-| 9 | `GET /stories?cursor=&limit=` | 공통 | 공개된 지난 이야기 목록 |
-| 10 | `GET /stories?month=YYYY-MM` | 공통 | 공개된 지난 이야기 월별 목록 |
-| 11 | `DELETE /users/me` | 공통 | 회원 탈퇴 요청·본인 데이터 삭제 시작 |
-| 12 | `PATCH /users/me` | 공통 | 가족에게 표시되는 내 이름 변경 |
+| 백엔드 | `GET /actuator/health/readiness` | 공개 GET, Actuator 상태 JSON | 5.0 |
+| 백엔드 | `/account-deletion` 및 OAuth 콜백 | 웹 세션·CSRF, HTML·리다이렉트 | 5.17 |
+| 알림 수신기 | `POST /webhooks/sentry` | Sentry HMAC 서명, 수신기 상태 JSON | 5.18 |
+| 알림 수신기 | `GET /health` | 공개, DB·worker 상태 JSON | 5.18 |
 
-`GET /questions/today`와 `GET /today?pairId=`는 제거한다. 오늘 화면은 `GET
-/today` 하나로 통합하고 Pair는 인증 사용자로부터 서버가 결정한다.
-
-추가 개발 예정 endpoint는 확정 목록에 포함하지 않는다. 요구사항과 현재 구현의
-차이는 1.1과 각 `초안` 상세 절을 따른다.
-
-## 5. API 상세와 Mock JSON
+## 5. API 상세와 예시 JSON
 
 ### 5.0 서버 상태 — `GET /health`
 
@@ -276,7 +274,7 @@ STT/LLM이 실패해도 원본 음성은 보존한다. 공개 정책상 상대�
 #### 운영 배포 준비 상태 — `GET /actuator/health/readiness`
 
 [API Issue #122](https://github.com/ApptiveDev/hear-your-story/issues/122)에서 관리한다.
-운영용 추가 구현이며 프론트엔드·백엔드 담당자 확인과 실제 Railway 적용은 별도다.
+코드에 구현된 운영 인터페이스다. 환경별 배포·연결 검증은 운영 안내와 해당 환경의 기록을 따른다.
 이 경로에는 `/api/v1` 접두어가 없다. Flutter에서 호출하지 않으므로 앱 DTO·모델·Mock은
 변경하지 않는다. 기존 `GET /api/v1/health`의 응답은 유지한다.
 
@@ -732,38 +730,11 @@ GET 요청에서는 TTS를 새로 생성하지 않는다. 자녀 답변 제출 �
 
 ### 5.10 본인 사진 첨부·교체 — `PUT /assignments/{assignmentId}/my-photo` — 초안, 미구현
 
-부모·자녀 공통 API다. 인증 사용자 역할로 사진 소유자를 결정하며 role이나 userId를
-body로 받지 않는다. 같은 assignment에 다시 호출하면 기존 사진을 교체한다.
-
-```text
-Content-Type: multipart/form-data
-photoFile: family-photo.jpg
-```
-
-응답 `200 OK`:
-
-```json
-{
-  "photoId": "photo_parent_01J8MB1AC0F5K7J4B1S2ZQ8W3R",
-  "assignmentId": "asg_01J8M90G3M9BT7PRD6X4CN9C0E",
-  "ownerRole": "PARENT",
-  "url": "https://signed.example.com/photos/parent-original.jpg?expires=...",
-  "thumbnailUrl": "https://signed.example.com/photos/parent-thumb.webp?expires=...",
-  "expiresAt": "2026-11-04T15:15:00+09:00",
-  "updatedAt": "2026-11-04T15:00:00+09:00"
-}
-```
-
-- 본인의 assignment가 아니면 `403 RESOURCE_ACCESS_DENIED`다.
-- 형식·크기·해상도 제한은 2.9를 따른다.
-- 새 파일과 썸네일 저장이 모두 성공한 뒤 기존 파일을 삭제한다.
-- 사진 업로드 실패는 기존 음성·텍스트 답변 제출 상태를 변경하지 않는다.
+[사진 API 초안](proposals/photo-api.md)을 참고한다. 현재 제공하는 API가 아니다.
 
 ### 5.11 본인 사진 삭제 — `DELETE /assignments/{assignmentId}/my-photo` — 초안, 미구현
 
-인증 사용자가 해당 assignment에 올린 사진과 썸네일을 삭제하고 `204 No Content`를
-반환한다. 사진이 없으면 `404 PHOTO_NOT_FOUND`, 다른 사람 리소스면
-`403 RESOURCE_ACCESS_DENIED`다. 음성·텍스트 답변과 이야기 자체는 유지한다.
+[사진 API 초안](proposals/photo-api.md)을 참고한다. 현재 제공하는 API가 아니다.
 
 ### 5.12 부모 녹음 삭제 — `DELETE /recordings/{recordingId}` — 확정
 
@@ -1099,10 +1070,12 @@ access token이 필요하다. 부모와 자녀 모두 본인의 이름만 변경
 - HTML 전용이므로 기존 Flutter DTO·모델·Mock 변경은 없다. 웹 전용 인증·CSRF·계정 구분·
   삭제·취소·만료·오류 테스트로 검증한다.
 
-### 5.18 독립 알림 수신기 — 운영용 추가 구현안
+<a id="518-독립-알림-수신기--운영용-추가-구현안"></a>
+
+### 5.18 독립 알림 수신기 — 구현된 운영 인터페이스
 
 [API Issue #126](https://github.com/ApptiveDev/hear-your-story/issues/126)에서 관리한다.
-별도 서비스이며 `/api/v1` 접두어가 없다. 담당자 확인·실환경 연결 전이다.
+별도 서비스이며 `/api/v1` 접두어가 없다. 코드 구현과 환경별 설정·실제 전달 검증은 구분한다.
 기존 백엔드 응답과 Flutter DTO·모델·Mock은 변경하지 않는다.
 실행·환경변수·배포는 [수신기 안내](../alert-receiver/README.md)를 따른다.
 
@@ -1164,30 +1137,11 @@ Content-Type은 `application/json`이다. Sentry Internal Integration의 Client 
 인증 없이 수신기 DB·worker를 점검한다. 정상은 `200 {"status":"UP"}`,
 비정상은 `503 {"status":"DOWN"}`이다. Discord 연결 상태·개별 메시지 전달 완료 점검이 아니다.
 
-## 6. 프론트 Mock 파일 권장 구조
+## 6. 프론트 Mock 안내
 
-```text
-frontend/
-└── assets/
-    └── mocks/
-        ├── user_parent.json
-        ├── user_child.json
-        ├── today_waiting_for_parent.json
-        ├── today_waiting_for_child.json
-        ├── today_revealed.json
-        ├── recording_processing.json
-        ├── recording_failed.json
-        ├── stories_first_page.json
-        ├── stories_month_2026_11.json
-        ├── story_recording_deleted.json
-        ├── photo_uploaded.json
-        └── auth_recovery_draft.json
-```
-
-프론트는 화면에서 HTTP client를 직접 호출하지 않고 Repository/DataSource 계층을
-통해 Mock과 실제 API를 교체한다. Android 에뮬레이터의 로컬 API 주소는
-`http://10.0.2.2:8080/api/v1`, 실기기는 같은 네트워크에 있는 개발 PC의 LAN IP를
-사용한다.
+실제 Mock 파일 목록과 실행 전환 방법은 [프론트엔드 문서](../frontend/README.md#mock-데이터)를 따른다.
+현재 계약에 맞는 예시 JSON은 이 문서의 각 endpoint 상세 절에서 확인한다.
+미구현 기능의 예시를 실행 가능한 Mock이나 현재 API로 취급하지 않는다.
 
 ## 7. 별도 확정 또는 출시 이후 범위
 
@@ -1220,5 +1174,6 @@ frontend/
 | 2026-11-22 | v0.7 | 본인 이름 변경 `PATCH /users/me`, 1~10자 검증과 갱신된 사용자 응답 계약 확정 |
 | 2026-11-27 | v0.8 | 사용자 응답(`GET`·`PATCH /users/me`, `POST /users`, `POST /auth/kakao`)에 현재 연결된 상대 이름 `partnerName`(nullable) 추가 |
 | 2026-11-29 | v0.9 | Issue #111: 페어링일 기준 순차 질문의 단계별 활성화와 오늘·지난 이야기의 역할별 question.text, 자녀 안내 음성 제한 명시 |
-
 | 2026-11-29 | v0.10 | Issue #113: 앱 카카오 로그인 challenge 발급 및 필수 challengeId, 서버 nonce 대조·만료·일회 사용 검증 추가 |
+
+| 2026-12-15 | 문서 정리 | 누락된 API 목록·모바일/운영 구분·문서 탐색 정리. 기존 계약 변경 없음 |
