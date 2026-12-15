@@ -1,12 +1,12 @@
 # Frontend — 들려줘요 (Flutter)
 
-부모·자녀 1:1 질문 답변 앱의 Flutter 클라이언트입니다. MVP 대상 플랫폼은 **Android**입니다.
+부모·자녀 1:1 질문 답변 앱의 Flutter 클라이언트입니다. 지원 대상 플랫폼은 **Android**입니다.
 
 작업 전에 반드시 읽을 문서:
 
 1. [`../AGENTS.md`](../AGENTS.md) — 프로젝트 공통 규칙
 2. [`../docs/api-contract.md`](../docs/api-contract.md) — API 요청·응답·enum의 단일 기준
-3. [`AGENTS.md`](AGENTS.md) — Flutter 구현 규칙, 화면별 담당, 일정
+3. [`AGENTS.md`](AGENTS.md) — Flutter 구현·검증 규칙
 
 ## 개발 환경
 
@@ -17,13 +17,7 @@
 | 패키지명 / Application ID | `life_record` / `com.apptive.life_record` |
 | 앱 표시 이름 | 들려줘요 (`android/app/src/main/AndroidManifest.xml`의 `android:label`). 패키지명은 그대로 둔다 |
 
-스캐폴드 시점 `flutter --version` 결과:
-
-```text
-Flutter 3.47.5 • channel stable
-```
-
-팀원은 같은 stable 버전을 사용합니다. 버전 차이로 문제가 생기면 FVM 도입을 논의합니다.
+Flutter 버전은 CI와 같은 3.47.5를 사용합니다. 실제 설치 상태는 `flutter --version`으로 확인합니다.
 
 ### 최초 1회 설정
 
@@ -33,7 +27,7 @@ Flutter 3.47.5 • channel stable
    - NDK (Side by side) `28.2.13676358`
    - Android SDK Command-line Tools (latest)
 3. `flutter doctor`로 Android toolchain까지 체크되는지 확인합니다.
-4. Android Studio에서는 `4team` 루트가 아니라 **`frontend` 폴더를 프로젝트로 엽니다.**
+4. Android Studio에서는 저장소 루트가 아니라 **`frontend` 폴더를 프로젝트로 엽니다.**
    루트로 열면 Dart/Android 설정이 인식되지 않습니다.
 
 ## 실행
@@ -52,19 +46,23 @@ Android 에뮬레이터 또는 USB 디버깅이 켜진 실기기가 필요합니
 기본값은 **Mock 사용**(`USE_MOCK=true`)입니다. 백엔드 없이 `assets/mocks/`의 JSON으로
 화면을 개발합니다.
 
-실제 백엔드에 연결할 때:
+실제 백엔드에 연결할 때는 아래 카카오 로그인 설정을 먼저 완료하고,
+`YOUR_KAKAO_NATIVE_APP_KEY`를 발급받은 값으로 바꿉니다. 서버에도 같은 Native App Key를 설정합니다:
 
 ```bash
 # Android 에뮬레이터 → 개발 PC의 localhost
-flutter run --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1
+flutter run --dart-define=USE_MOCK=false --dart-define=KAKAO_FAKE_LOGIN=false --dart-define=KAKAO_NATIVE_APP_KEY=YOUR_KAKAO_NATIVE_APP_KEY --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1
 
 # 실기기 → 같은 네트워크에 있는 개발 PC의 LAN IP
-flutter run --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=http://192.168.x.x:8080/api/v1
+flutter run --dart-define=USE_MOCK=false --dart-define=KAKAO_FAKE_LOGIN=false --dart-define=KAKAO_NATIVE_APP_KEY=YOUR_KAKAO_NATIVE_APP_KEY --dart-define=API_BASE_URL=http://192.168.x.x:8080/api/v1
 ```
 
 - API 주소는 코드에 고정하지 않고 `--dart-define`으로 전달합니다. (`lib/core/config/app_config.dart`)
-- 아직 백엔드가 없는 기능은 기본값이 `USE_MOCK`과 같아서 실제 서버에서는 화면에 나오지 않습니다.
-  서버가 준비되면 `STORIES_MONTH_API=true`(달력), `ACCOUNT_DELETION_API=true`(탈퇴)로 켭니다.
+- 월별 조회와 회원 탈퇴 API 및 앱 연동 코드는 구현되어 있습니다.
+  달력·탈퇴 메뉴의 활성화 여부는 `STORIES_MONTH_API`와 `ACCOUNT_DELETION_API`로 별도 제어합니다.
+  두 값의 기본값은 `USE_MOCK`과 같으므로 실제 API 모드에서는 기본적으로 꺼집니다.
+  대상 서버 배포와 연동 확인 후 테스트 빌드에서 명시적으로 켜고 실기기 QA를 진행합니다.
+  현재 환경의 검증 완료 여부는 [출시 빌드 안내](RELEASE.md)와 QA 기록을 따릅니다.
 - 마이페이지의 개인정보 처리방침 주소와 문의처는 `PRIVACY_POLICY_URL`, `SUPPORT_CONTACT`로
   넣습니다. 비어 있으면 "준비 중이에요."로 보입니다.
 - `http://` 로컬 통신은 debug 빌드에서만 허용됩니다. (`android/app/src/debug/AndroidManifest.xml`)
@@ -77,7 +75,7 @@ lib/
 ├── main.dart                       # ProviderScope + App
 ├── app/
 │   ├── app.dart                    # MaterialApp.router, 테마
-│   └── router.dart                 # go_router 경로 (화면 담당 표시)
+│   └── router.dart                 # go_router 경로와 기능 플래그 기반 진입 제어
 ├── core/
 │   ├── config/app_config.dart      # --dart-define 환경값
 │   ├── network/
@@ -87,7 +85,10 @@ lib/
 │   ├── theme/app_theme.dart        # 큰 글씨·높은 대비·넓은 버튼
 │   └── widgets/                    # PlaceholderPage, ErrorRetryView
 └── features/
-    └── onboarding/data/            # Mock ↔ API DataSource 교체 예시
+    └── <기능명>/                  # account, onboarding, pairing, recording, stories 등
+        ├── data/                  # Mock·API DataSource와 Repository 구현
+        ├── domain/                # 모델과 Repository 인터페이스
+        └── presentation/          # 화면과 상태 관리
 ```
 
 새 기능은 `features/<기능명>/` 아래에 `data/`, `domain/`, `presentation/`으로 나눕니다.
@@ -97,13 +98,17 @@ lib/
 
 | 경로 | 화면 | 담당 |
 |---|---|---|
-| `/onboarding` | 역할 선택·가입 | A 박강현 |
-| `/pairing` | 페어링 | A 박강현 |
-| `/today` | 오늘 질문 | A 박강현 |
-| `/recording` | 부모 녹음 | B Yin Min Aye |
-| `/parent-answer` | 부모의 자녀 답변 확인·TTS 듣기 | B Yin Min Aye |
-| `/child-answer` | 자녀 답변 | C 정우영 |
-| `/stories` | 지난 이야기 | C 정우영 |
+| `/onboarding` | 역할 선택·가입 | 박강현 |
+| `/pairing` | 페어링 | 박강현 |
+| `/today` | 오늘 질문 | 박강현 |
+| `/recording` | 부모 녹음 | Yin Min Aye |
+| `/parent-answer` | 부모의 자녀 답변 확인·TTS 듣기 | Yin Min Aye |
+| `/child-answer` | 자녀 답변 | 정우영 |
+| `/stories` | 지난 이야기 | 정우영 |
+
+추가 경로: `/stories/calendar`(달력), `/stories/:storyId`(이야기 상세), `/my`(마이페이지),
+`/my/privacy`·`/my/terms`(문서), `/account-deleted`(탈퇴 완료).
+달력과 탈퇴 메뉴는 위 기능 플래그의 영향을 받습니다.
 
 ### 카카오 로그인
 
@@ -134,7 +139,8 @@ OpenID Connect 활성화가 필요합니다. 키 해시는 개발 PC의 debug �
 
 ## Mock 데이터
 
-`assets/mocks/`에 API 계약 5장의 응답 예시를 그대로 옮겨 두었습니다.
+`assets/mocks/`에는 API 계약을 바탕으로 한 화면 검증용 fixture가 있습니다.
+목록은 아래와 같으며, 파일 이름에 남은 `draft`는 현재 API의 미구현 상태를 뜻하지 않습니다.
 
 | 파일 | 출처 |
 |---|---|
@@ -156,10 +162,13 @@ OpenID Connect 활성화가 필요합니다. 키 해시는 개발 PC의 debug �
 | `stories_first_page.json` | 5.9 지난 이야기 |
 | `stories_empty.json` | 5.9 변형 (이야기 없음) |
 | `stories_paged_1.json`, `stories_paged_2.json` | 5.9 변형 (다음 페이지가 있는 목록) |
-| `stories_month_2026_11.json` | 5.9 월별 조회 초안 (2026년 11월, 다른 달은 `stories_empty.json`) |
+| `stories_month_2026_11.json` | 5.9 월별 조회 예시 (2026년 11월, 다른 달은 `stories_empty.json`) |
 | `auth_recovery_draft.json` | 5.14 기존 카카오 계정 로그인 (`AUTHENTICATED`) |
+| `auth_kakao_challenge.json` | 5.14 로그인 일회용 확인값 발급 |
 | `auth_kakao_new.json` | 5.14 처음 로그인 (`REGISTRATION_REQUIRED`) |
-| `story_recording_deleted.json` | 5.12·5.13 초안 (부모 녹음 삭제·자녀 탈퇴로 `availability=DELETED`인 답, `MOCK_STORIES=deleted`) |
+| `story_recording_deleted.json` | 5.12·5.13 삭제 상태 예시 (부모 녹음 삭제·자녀 탈퇴로 `availability=DELETED`인 답, `MOCK_STORIES=deleted`) |
+
+`today_deleted.json`은 삭제된 답변이 포함된 오늘 상태, `today_child_question.json`은 자녀용 질문·답변 화면 검증에 사용합니다.
 
 - 필드명과 enum 값은 계약 문서와 정확히 일치해야 합니다.
 - 계약이 바뀌면 DTO와 Mock을 같은 PR에서 함께 수정합니다.
