@@ -127,21 +127,7 @@ flutter run --dart-define=USE_MOCK=false \
 
 ## 아키텍처
 
-```mermaid
-flowchart LR
-  App[Flutter Android 앱] --> API[Spring Boot API]
-  API --> DB[(PostgreSQL)]
-  API --> R2[(비공개 Cloudflare R2)]
-  API --> Worker[비동기 STT · LLM · TTS]
-  Worker --> AI[OpenAI]
-  Worker --> DB
-  Worker --> R2
-  API -. 기술 장애 .-> Sentry
-  Worker -. 기술 장애 .-> Sentry
-  Sentry --> Receiver[Python 알림 수신기]
-  Receiver --> Outbox[(SQLite outbox)]
-  Outbox --> Discord[Discord 웹훅]
-```
+[![들려줘요 시스템 아키텍처. Flutter 앱과 Railway의 Spring Boot API, PostgreSQL, R2 음성 재생, OpenAI 비동기 처리 및 Sentry에서 Discord로 이어지는 장애 알림](docs/assets/system-architecture.svg)](docs/assets/system-architecture.svg)
 
 | 영역 | 사용 기술 |
 |---|---|
