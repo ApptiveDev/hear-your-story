@@ -272,6 +272,9 @@ void main() {
     // 로그아웃은 마이 탭에 있다
     await tester.tap(find.text('마이'));
     await tester.pumpAndSettle();
+    // 메뉴가 길면 탭 막대에 가려지므로 스크롤해서 누른다
+    await tester.ensureVisible(find.text('로그아웃'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('로그아웃'));
     await tester.pumpAndSettle();
     expect(find.text('로그아웃할까요?'), findsOneWidget);

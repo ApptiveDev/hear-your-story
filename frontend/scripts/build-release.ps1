@@ -35,6 +35,16 @@ foreach ($flag in @('STORIES_MONTH_API', 'ACCOUNT_DELETION_API')) {
 if ([string]::IsNullOrWhiteSpace([string]$config.KAKAO_NATIVE_APP_KEY)) {
     throw 'Release requires KAKAO_NATIVE_APP_KEY.'
 }
+if ([string]$config.PUSH_NOTIFICATION_API -cnotin @('', 'true', 'false')) {
+    throw 'Set PUSH_NOTIFICATION_API to true or false.'
+}
+if ([string]$config.PUSH_NOTIFICATION_API -ceq 'true') {
+    foreach ($key in @('FIREBASE_APP_ID', 'FIREBASE_SENDER_ID', 'FIREBASE_API_KEY', 'FIREBASE_PROJECT_ID')) {
+        if ([string]::IsNullOrWhiteSpace([string]$config.$key)) {
+            throw "PUSH_NOTIFICATION_API=true requires $key."
+        }
+    }
+}
 if ($ValidateOnly) {
     Write-Output 'Build config valid. Signing, server connectivity and feature readiness are not verified.'
     return
@@ -69,6 +79,7 @@ try {
         createdUtc = [DateTime]::UtcNow.ToString('o')
         storiesMonthApi = $config.STORIES_MONTH_API
         accountDeletionApi = $config.ACCOUNT_DELETION_API
+        pushNotificationApi = $config.PUSH_NOTIFICATION_API
         deviceQA = 'NOT_RUN'
     }
     # 주소, 앱 키, 서명 비밀번호는 기록하지 않는다.

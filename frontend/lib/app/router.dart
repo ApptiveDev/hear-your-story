@@ -19,6 +19,7 @@ import '../features/account/presentation/account_deleted_page.dart';
 import '../features/account/domain/legal_documents.dart';
 import '../features/account/presentation/legal_page.dart';
 import '../features/account/presentation/my_page.dart';
+import '../features/notification/presentation/notification_settings_page.dart';
 import '../core/widgets/app_tab_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -100,7 +101,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/my', builder: (context, state) => const MyPage()),
         ],
       ),
-      // 탭 막대 없이 읽는 약관 화면 (마이에서 연다)
+      // 탭 막대 없이 여는 화면 (마이에서 연다)
+      GoRoute(
+        path: '/my/notifications',
+        redirect: (context, state) =>
+            AppConfig.pushNotificationApi ? null : '/my',
+        builder: (context, state) => const NotificationSettingsPage(),
+      ),
       GoRoute(
         path: '/my/privacy',
         builder: (context, state) => const LegalPage(document: privacyPolicy),
