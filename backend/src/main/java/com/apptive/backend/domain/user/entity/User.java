@@ -1,5 +1,6 @@
 package com.apptive.backend.domain.user.entity;
 
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.regex.Pattern;
 
@@ -22,6 +23,8 @@ public class User {
 	public static final int MAX_NAME_LENGTH = 10;
 	public static final String NAME_PATTERN = "^(?:\\X){1," + MAX_NAME_LENGTH + "}$";
 	private static final Pattern VALID_NAME_PATTERN = Pattern.compile(NAME_PATTERN);
+	public static final String NOTIFICATION_TIME_PATTERN = "(?:[01][0-9]|2[0-3]):[0-5]0";
+	private static final Pattern VALID_NOTIFICATION_TIME = Pattern.compile(NOTIFICATION_TIME_PATTERN);
 
 	@Id
 	@Column(length = 40, nullable = false, updatable = false)
@@ -94,9 +97,20 @@ public class User {
 
 	public void updateNotificationSettings(boolean questionReminderEnabled, String questionReminderTime,
 	    boolean partnerAnswerEnabled) {
+		if (questionReminderTime == null || !VALID_NOTIFICATION_TIME.matcher(questionReminderTime).matches()) {
+			throw new IllegalArgumentException("질문 알림 시각은 10분 단위 HH:mm이어야 합니다.");
+		}
 		this.questionReminderEnabled = questionReminderEnabled;
 		this.questionReminderTime = questionReminderTime;
 		this.partnerAnswerEnabled = partnerAnswerEnabled;
+	}
+
+	public boolean canReceiveQuestionReminderAt(LocalTime time) {
+		return isActive() && questionReminderEnabled && !LocalTime.parse(questionReminderTime).isAfter(time);
+	}
+
+	public boolean canReceivePartnerAnswerNotification() {
+		return isActive() && partnerAnswerEnabled;
 	}
 
 	public void requestDeletion(OffsetDateTime now) {

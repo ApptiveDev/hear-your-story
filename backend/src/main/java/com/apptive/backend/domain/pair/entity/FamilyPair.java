@@ -65,6 +65,14 @@ public class FamilyPair {
 		return deactivatedAt == null;
 	}
 
+	public boolean hasMember(String userId) {
+		return hasParent(userId) || hasChild(userId);
+	}
+
+	public boolean hasActiveMembers() {
+		return isActive() && parent.isActive() && child.isActive();
+	}
+
 	public void deactivate(OffsetDateTime now) {
 		if (deactivatedAt == null) {
 			deactivatedAt = now;

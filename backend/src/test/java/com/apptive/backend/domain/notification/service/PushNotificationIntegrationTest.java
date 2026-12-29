@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -17,12 +18,16 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.apptive.backend.common.auth.AuthenticatedUser;
@@ -79,6 +84,8 @@ class PushNotificationIntegrationTest {
 	PushGateway gateway;
 	@MockitoBean
 	Clock clock;
+	@MockitoSpyBean
+	PushEligibilityService eligibility;
 	AtomicReference<Instant> instant = new AtomicReference<>();
 	User parent, child;
 	FamilyPair pair;
@@ -259,6 +266,21 @@ class PushNotificationIntegrationTest {
 		assertThat(outbox.devices(parent.getId())).hasSize(1);
 	}
 	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void unexpectedGatewayFailurePreservesAnswerAndReportsOncePerAttemptWithoutSensitiveMessage(CapturedOutput output) {
+		childAnswers.put(assignment.getId(), "보존할 예시 답변", auth(child));
+		when(gateway.send(anyString(), any(), anyString(), anyLong()))
+		    .thenThrow(new IllegalStateException("private-provider-response test-parent-token"));
+		for (int attempt = 0; attempt < 5; attempt++) {
+			sendDue();
+			instant.set(instant.get().plusSeconds(300));
+		}
+		assertThat(status()).isEqualTo("FAILED");
+		assertThat(answers.findByAssignment_Id(assignment.getId()).orElseThrow().getText()).isEqualTo("보존할 예시 답변");
+		assertThat(output.getAll()).doesNotContain("private-provider-response", "test-parent-token");
+		assertThat(output.getAll().lines().filter(line -> line.contains("Operation failed:")).count()).isEqualTo(5);
+	}
+	@Test
 	void expiredClaimCanRecoverButOldWorkerCannotAcknowledgeNewClaim() {
 		planner.reminder(parent.getId());
 		String id = outbox.due(OffsetDateTime.now(clock)).get(0);
@@ -283,6 +305,18 @@ class PushNotificationIntegrationTest {
 		outbox.purge(planner.today().plusDays(1));
 		assertThat(count("push_events")).isZero();
 		assertThat(count("push_deliveries")).isZero();
+	}
+	@Test
+	void expiresIfMidnightPassesAfterEligibilityCheck() {
+		planner.reminder(parent.getId());
+		doAnswer(invocation -> {
+			PushKind kind = (PushKind) invocation.callRealMethod();
+			instant.set(Instant.parse("2026-12-29T15:00:00Z"));
+			return kind;
+		}).when(eligibility).resolve(any());
+		sendDue();
+		verifyNoInteractions(gateway);
+		assertThat(status()).isEqualTo("SKIPPED");
 	}
 	@Test
 	void accountDeletionRemovesTokensAndOutboxImmediately() {

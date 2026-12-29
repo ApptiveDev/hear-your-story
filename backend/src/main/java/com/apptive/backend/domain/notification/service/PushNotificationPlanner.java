@@ -32,40 +32,46 @@ public class PushNotificationPlanner {
 	private final AssignmentRepository assignments;
 	private final RecordingRepository recordings;
 	private final ChildAnswerRepository answers;
+	private final PartnerAnswerNotificationPolicy partnerAnswerPolicy;
 	private final Clock clock;
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void firstAnswer(Assignment assignment, Role author) {
-		if (!properties.enabled() || !assignment.getAssignedDate().equals(today()))
+		if (!properties.enabled())
+			return;
+		var now = OffsetDateTime.now(clock);
+		var date = now.atZoneSameInstant(TimeConfig.SERVICE_ZONE_ID).toLocalDate();
+		if (!assignment.getAssignedDate().equals(date))
 			return;
 		var pair = assignment.getFamilyPair();
 		var recipient = author == Role.PARENT ? pair.getChild() : pair.getParent();
-		if (!pair.isActive() || !pair.getParent().isActive() || !pair.getChild().isActive()
-		    || !recipient.isPartnerAnswerEnabled())
+		if (!pair.hasActiveMembers() || !recipient.canReceivePartnerAnswerNotification())
 			return;
 		var recording = recordings.findByAssignment_Id(assignment.getId()).orElse(null);
 		var answer = answers.findByAssignment_Id(assignment.getId()).orElse(null);
-		if ((recording != null && recording.isDeleted()) || (answer != null && answer.isDeleted()))
+		PushKind kind = partnerAnswerPolicy.resolve(recipient, recording, answer);
+		if (kind == null)
 			return;
-		PushKind kind = recording != null && answer != null ? PushKind.STORY_REVEALED : PushKind.PARTNER_ANSWERED;
-		outbox.enqueue(recipient.getId(), pair.getId(), assignment.getId(), today(), kind,
-		    "answer:" + assignment.getId() + ":" + recipient.getId(), OffsetDateTime.now(clock));
+		outbox.enqueue(recipient.getId(), pair.getId(), assignment.getId(), date, kind,
+		    "answer:" + assignment.getId() + ":" + recipient.getId(), now);
 	}
 	@Transactional
 	public void reminder(String userId) {
 		if (!properties.enabled())
 			return;
+		var now = OffsetDateTime.now(clock);
+		var serviceTime = now.atZoneSameInstant(TimeConfig.SERVICE_ZONE_ID);
+		var date = serviceTime.toLocalDate();
 		User user = users.findByIdForUpdate(userId).orElse(null);
-		if (user == null || !user.isActive() || !user.isQuestionReminderEnabled()
-		    || user.getQuestionReminderTime().compareTo(time()) > 0)
+		if (user == null || !user.canReceiveQuestionReminderAt(serviceTime.toLocalTime()))
 			return;
 		var pair = pairs.findActiveByMemberIdForUpdate(userId).orElse(null);
-		if (pair == null || !pair.getParent().isActive() || !pair.getChild().isActive())
+		if (pair == null || !pair.hasActiveMembers())
 			return;
-		var assignment = assignments.findByFamilyPair_IdAndAssignedDate(pair.getId(), today()).orElse(null);
+		var assignment = assignments.findByFamilyPair_IdAndAssignedDate(pair.getId(), date).orElse(null);
 		if (assignment != null && submitted(assignment.getId(), user.getRole()))
 			return;
-		outbox.enqueue(userId, pair.getId(), null, today(), PushKind.QUESTION_REMINDER,
-		    "reminder:" + userId + ":" + today(), OffsetDateTime.now(clock));
+		outbox.enqueue(userId, pair.getId(), null, date, PushKind.QUESTION_REMINDER, "reminder:" + userId + ":" + date,
+		    now);
 	}
 	public boolean submitted(String assignmentId, Role role) {
 		return role == Role.PARENT

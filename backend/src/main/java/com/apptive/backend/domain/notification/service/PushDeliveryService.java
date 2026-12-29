@@ -16,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 public class PushDeliveryService {
 	private final PushOutboxRepository outbox;
 	private final PushEligibilityService eligibility;
-	private final PushNotificationPlanner planner;
 	private final PushGateway gateway;
 	private final PushProperties properties;
 	private final Clock clock;
@@ -37,13 +36,20 @@ public class PushDeliveryService {
 			outbox.finish(id, claim, "SKIPPED", now);
 			return;
 		}
+		// 작업 도중 자정이 지나더라도 이벤트 날짜의 만료를 다음 날로 연장하지 않는다.
+		long ttl = Duration
+		    .between(clock.instant(), delivery.date.plusDays(1).atStartOfDay(TimeConfig.SERVICE_ZONE_ID).toInstant())
+		    .toMillis();
+		if (ttl <= 0) {
+			outbox.finish(id, claim, "SKIPPED", OffsetDateTime.now(clock));
+			return;
+		}
 		PushGateway.Result result;
+		RuntimeException unexpectedFailure = null;
 		try {
-			long ttl = Duration.between(clock.instant(),
-			    planner.today().plusDays(1).atStartOfDay(TimeConfig.SERVICE_ZONE_ID).toInstant()).toMillis();
-			result = gateway.send(delivery.token, kind, delivery.eventId, Math.max(0, ttl));
+			result = gateway.send(delivery.token, kind, delivery.eventId, ttl);
 		} catch (RuntimeException exception) {
-			FailureLogger.error("PUSH_NOTIFICATION", "PUSH_DELIVERY_FAILED", exception);
+			unexpectedFailure = exception;
 			result = PushGateway.Result.RETRY;
 		}
 		if (result == PushGateway.Result.UNREGISTERED) {
@@ -55,7 +61,9 @@ public class PushDeliveryService {
 			case RETRY -> delivery.attempts < 5 ? "PENDING" : "FAILED";
 			default -> "FAILED";
 		};
-		if ("FAILED".equals(status))
+		if (unexpectedFailure != null)
+			FailureLogger.error("PUSH_NOTIFICATION", "PUSH_DELIVERY_FAILED", unexpectedFailure);
+		else if ("FAILED".equals(status))
 			FailureLogger.error("PUSH_NOTIFICATION", "PUSH_DELIVERY_EXHAUSTED",
 			    new IllegalStateException("Push delivery rejected or retry limit reached"));
 		outbox.finish(id, claim, status,
