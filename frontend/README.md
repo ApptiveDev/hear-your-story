@@ -141,6 +141,10 @@ OpenID Connect 활성화가 필요합니다. 키 해시는 개발 PC의 debug �
 알림 권한은 가입을 마치면(기존 사용자는 앱을 켜면) 한 번 묻습니다. Mock에서는
 Firebase 없이 화면만 확인할 수 있고 실제 알림은 오지 않습니다.
 
+백엔드의 설정·토큰 API와 발송 대기열을 함께 구현했습니다. 실제 활성화는
+[푸시 알림 운영 안내](../docs/push-notification-operations.md)에 따라 Firebase 설정,
+담당자 확인과 실기기 QA를 마친 뒤 진행합니다.
+
 | 값 | 기본 | 설명 |
 |---|---|---|
 | `PUSH_NOTIFICATION_API` | `USE_MOCK` 값 | 알림 기능 전체. 서버 API 배포를 확인한 빌드에서만 켠다 |

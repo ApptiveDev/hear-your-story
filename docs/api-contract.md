@@ -59,6 +59,76 @@ enum이지만 현재 화면에는 건너뛰기 동작을 노출하지 않는다.
 5. 카카오 ID token의 서명·발급자·앱 키·만료 및 서버 발급 일회용 nonce를 백엔드에서 검증한다. 카카오 토큰을
    우리 API의 인증 토큰으로 직접 사용하지 않는다.
 
+### 1.3 푸시 알림 설정·기기 토큰 — 개발 초안
+
+[API Issue #133](https://github.com/ApptiveDev/hear-your-story/issues/133)과
+[프론트 PR #134](https://github.com/ApptiveDev/hear-your-story/pull/134)의 제안을 기준으로
+작업 브랜치에 저장 API·발송 처리·프론트 연동을 구현했다. 실환경 QA와 담당자 합의 전에는
+확정 API로 취급하거나 앱의 `PUSH_NOTIFICATION_API`를 활성화하지 않는다.
+
+| 메서드·경로 (Base URL `/api/v1`) | 용도 | 성공 응답 |
+|---|---|---|
+| `GET /users/me/notification-settings` | 본인 알림 설정 조회 | 200 설정 JSON |
+| `PUT /users/me/notification-settings` | 본인 알림 설정 저장 | 200 설정 JSON |
+| `PUT /users/me/push-token` | 본인 기기 토큰 등록 | 204 |
+| `DELETE /users/me/push-token` | 본인 기기 토큰 해제 | 204 |
+
+모든 경로는 access token이 필요하다. 설정 요청·응답 예시와 기존·신규 사용자 기본값:
+
+```json
+{
+  "questionReminderEnabled": true,
+  "questionReminderTime": "20:00",
+  "partnerAnswerEnabled": true
+}
+```
+
+시간은 `Asia/Seoul`의 24시간제 `HH:mm`(10분 단위)이다.
+PUT에 세 필드가 모두 필요하며 유효하지 않은 값은 `400 VALIDATION_ERROR`다.
+
+기기 토큰 등록·해제 요청:
+
+```json
+{"token": "example-fcm-token"}
+```
+
+등록은 멱등하며 같은 토큰은 한 사용자에게만 연결한다. 계정 변경 시 현재 인증 사용자에게
+이전하고, 해제는 본인 토큰에만 적용하며 이미 없는 토큰도 204를 반환한다.
+등록·해제 요청의 토큰은 공백 없는 1~4096자 문자열로 제한하며 응답·URL·로그에 노출하지 않는다. 회원 탈퇴 요청 트랜잭션에서 본인의
+기기 토큰을 모두 삭제하고 알림 설정의 개인 선택값을 초기화한다.
+
+발송은 활성 계정끼리 연결된 활성 Pair에만 적용한다. 질문 알림은 본인이 아직 제출하지
+않았을 때 설정 시각 이후 같은 한국 날짜에 하루 한 번 계획한다. 앱을 열지 않아 아직
+Assignment가 없어도 받을 수 있다. 설정 시각에 서버가 중단됐으면 같은 날 재개 후 처리한다.
+Assignment가 없으면 §5.4와 같은 질문 선택 규칙으로 오늘 제공할 활성 질문이 있는지
+계획·발송 직전에 확인한다. 날짜별 질문 부재·비활성 또는 순차 회차 소진 시 알림을 제외하며,
+알림을 위해 Assignment를 미리 생성하거나 기존 Assignment의 질문을 바꾸지 않는다.
+삭제한 제출도 이미 제출한 것으로 보아 다시 답하라는 알림을 보내지 않는다.
+
+상대방 답변 알림은 그날 질문의 첫 제출에만 계획한다. 재녹음·글 수정에는 추가하지 않고,
+본인도 제출했으면 `STORY_REVEALED`, 아직이면 `PARTNER_ANSWERED`다. 대기 중 본인이
+제출하면 발송 직전에 공개 알림으로 갱신한다. 어느 쪽 답변이든 삭제됐으면 보내지 않는다.
+
+FCM payload는 `notification.title`, `notification.body`, `data.type`을 사용한다.
+잠금 화면에 이름·질문·답변을 넣지 않으며 Android 우선순위는 high다.
+
+| `data.type` | 제목 | 본문 |
+|---|---|---|
+| `QUESTION_REMINDER` | 오늘의 질문이 도착했어요 | 편할 때 이야기를 들려주세요 |
+| `PARTNER_ANSWERED` | 상대방의 답변이 도착했어요 | 나도 답하면 함께 열려요 |
+| `STORY_REVEALED` | 두 사람의 이야기가 열렸어요 | 지금 함께 확인해 보세요 |
+
+제출과 같은 DB 트랜잭션에 발송 대기열을 저장하고 별도 스케줄러에서 처리한다.
+기기별 중복 계획을 막고, 전송 전 설정·계정·Pair·답변 삭제·토큰 소유자를 재확인한다.
+로그아웃으로 해제된 기기, 다른 사용자에게 이전된 토큰, 날짜가 지난 알림은 제외한다.
+일시 실패는 최대 5회 시도하고 `UNREGISTERED` 토큰은 삭제한다. FCM 전달 후 응답 기록 전
+서버가 중단되면 중복 전송 가능성이 있으므로 정확히 한 번의 도착을 보장하지 않는다.
+앱이 꺼져 있을 때도 표시되도록 notification payload를 사용하며 TTL은 다음 한국 자정까지다.
+
+서버 `PUSH_NOTIFICATION_ENABLED`와 실제 앱 `PUSH_NOTIFICATION_API`는 기본 `false`다.
+FCM 자격증명 구성, 담당자 확인, staging 실기기 QA와 개인정보 처리방침 반영 후 켠다.
+환경 설정·재시도·보관 및 활성화 순서는 [운영 안내](push-notification-operations.md)를 따른다.
+
 ## 2. 공통 규칙
 
 ### 2.1 ID와 시간
@@ -1158,6 +1228,7 @@ Content-Type은 `application/json`이다. Sentry Internal Integration의 Client 
 
 | 날짜 | 버전 | 변경 내용 |
 |---|---|---|
+| 2026-12-29 | 모바일 푸시 알림 초안 | #133/#134 설정·토큰 API, DB 대기열 발송·재시도 및 프론트 통합. 질문 부재 시 계획·발송 제외 보완. 담당자 확인·실기기 QA 전 |
 | 2026-12-13 | 운영 알림 수신기 추가 구현안 | #126: 독립 Sentry 서명 검증·안전한 Discord 메시지 변환·outbox·상태 경로 추가. 담당자 확인·실환경 연결 전 |
 | 2026-12-12 | 운영 readiness 추가 구현안 | #122: Actuator readiness에 요청 수신 상태·DB 검사 추가, 상태만 공개, 기존 모바일 계약 유지. 담당자 확인·Railway 적용 전 |
 | 2026-11-29 | v0.11 | #108/#109 가입 연령 확인 프론트·백엔드 연동 확정, #105/#107 웹 탈퇴 HTML 구현 계약·기본 비활성화 및 활성화 전 QA 구분 |

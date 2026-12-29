@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -72,6 +74,8 @@ class AccountDeletionControllerTest {
 	private MockMvc mockMvc;
 	@Autowired
 	private JwtTokenProvider tokenProvider;
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 	@Autowired
 	private UserRepository userRepository;
 	@Autowired
@@ -171,6 +175,34 @@ class AccountDeletionControllerTest {
 		    .andExpect(jsonPath("$.items[0].childAnswer.text").value("함께 여행한 날이 기억나요."));
 
 		mockMvc.perform(get("/api/v1/users/me").header("Authorization", bearer(parent)))
+		    .andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void accountDeletionRemovesOnlyOwnPushTokensAndResetsSettings() throws Exception {
+		mockMvc.perform(put("/api/v1/users/me/push-token").header("Authorization", bearer(parent))
+		    .contentType(MediaType.APPLICATION_JSON).content("""
+		        {"token":"test-parent-token"}
+		        """)).andExpect(status().isNoContent());
+		mockMvc.perform(put("/api/v1/users/me/push-token").header("Authorization", bearer(child))
+		    .contentType(MediaType.APPLICATION_JSON).content("""
+		        {"token":"test-child-token"}
+		        """)).andExpect(status().isNoContent());
+		mockMvc.perform(put("/api/v1/users/me/notification-settings").header("Authorization", bearer(parent))
+		    .contentType(MediaType.APPLICATION_JSON).content("""
+		        {"questionReminderEnabled":false,"questionReminderTime":"07:10","partnerAnswerEnabled":false}
+		        """)).andExpect(status().isOk());
+
+		mockMvc.perform(delete("/api/v1/users/me").header("Authorization", bearer(parent)))
+		    .andExpect(status().isAccepted());
+
+		assertThat(jdbcTemplate.queryForList("select user_id from push_tokens where user_id in (?, ?)", String.class,
+		    parent.getId(), child.getId())).containsExactly(child.getId());
+		User deletedParent = userRepository.findById(parent.getId()).orElseThrow();
+		assertThat(deletedParent.getQuestionReminderTime()).isEqualTo("20:00");
+		assertThat(deletedParent.isQuestionReminderEnabled()).isTrue();
+		assertThat(deletedParent.isPartnerAnswerEnabled()).isTrue();
+		mockMvc.perform(get("/api/v1/users/me/notification-settings").header("Authorization", bearer(parent)))
 		    .andExpect(status().isUnauthorized());
 	}
 

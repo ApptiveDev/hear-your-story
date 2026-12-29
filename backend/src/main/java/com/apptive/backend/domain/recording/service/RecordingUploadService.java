@@ -19,6 +19,7 @@ import com.apptive.backend.domain.answer.repository.ChildAnswerRepository;
 import com.apptive.backend.domain.assignment.entity.Assignment;
 import com.apptive.backend.domain.assignment.entity.SubmissionStatus;
 import com.apptive.backend.domain.assignment.repository.AssignmentRepository;
+import com.apptive.backend.domain.notification.service.PushNotificationPlanner;
 import com.apptive.backend.domain.pair.entity.FamilyPair;
 import com.apptive.backend.domain.pair.service.ActivePairAccessService;
 import com.apptive.backend.domain.recording.dto.RecordingUploadResponse;
@@ -42,6 +43,7 @@ public class RecordingUploadService {
 	private final IdGenerator idGenerator;
 	private final Clock clock;
 	private final ApplicationEventPublisher eventPublisher;
+	private final PushNotificationPlanner pushNotificationPlanner;
 
 	@Transactional
 	public RecordingUploadResponse put(String assignmentId, MultipartFile audioFile, String idempotencyKey,
@@ -89,6 +91,8 @@ public class RecordingUploadService {
 			Recording saved = recordingRepository.save(recording);
 			eventPublisher.publishEvent(new RecordingFileChangedEvent(newObjectKey, previousObjectKey));
 			eventPublisher.publishEvent(new RecordingUploadedEvent(saved.getId(), processingVersion));
+			if (existing == null)
+				pushNotificationPlanner.firstAnswer(assignment, Role.PARENT);
 			return toResponse(saved);
 		} catch (RuntimeException exception) {
 			recordingStorage.delete(newObjectKey);

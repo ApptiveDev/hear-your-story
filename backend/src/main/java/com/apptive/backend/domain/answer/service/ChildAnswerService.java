@@ -20,6 +20,7 @@ import com.apptive.backend.domain.answer.repository.ChildAnswerRepository;
 import com.apptive.backend.domain.assignment.entity.Assignment;
 import com.apptive.backend.domain.assignment.entity.SubmissionStatus;
 import com.apptive.backend.domain.assignment.repository.AssignmentRepository;
+import com.apptive.backend.domain.notification.service.PushNotificationPlanner;
 import com.apptive.backend.domain.pair.entity.FamilyPair;
 import com.apptive.backend.domain.pair.service.ActivePairAccessService;
 import com.apptive.backend.domain.recording.repository.RecordingRepository;
@@ -40,6 +41,7 @@ public class ChildAnswerService {
 	private final IdGenerator idGenerator;
 	private final Clock clock;
 	private final ApplicationEventPublisher eventPublisher;
+	private final PushNotificationPlanner pushNotificationPlanner;
 
 	@Transactional
 	public ChildAnswerResponse put(String assignmentId, String rawText, AuthenticatedUser authenticatedUser) {
@@ -80,6 +82,8 @@ public class ChildAnswerService {
 
 		ChildAnswer saved = childAnswerRepository.save(answer);
 		eventPublisher.publishEvent(new ChildAnswerSavedEvent(saved.getId(), ttsVersion));
+		if (existing == null)
+			pushNotificationPlanner.firstAnswer(assignment, Role.CHILD);
 		return toResponse(saved);
 	}
 

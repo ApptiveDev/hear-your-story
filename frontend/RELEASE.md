@@ -52,6 +52,7 @@ Copy-Item config/staging.example.json config/staging.local.json
   이 값이 false인 빌드는 최종 출시 후보로 간주하지 않는다.
 - `PUSH_NOTIFICATION_API`는 `false`로 시작한다. 서버의 알림 API 배포, 개인정보 처리방침에
   알림 토큰·알림 시간·Google(Firebase) 처리 내용 반영, 실기기 수신 확인을 마친 뒤 켠다.
+  Firebase 프로젝트·서버 비밀값·검증 순서는 [푸시 알림 운영 안내](../docs/push-notification-operations.md)를 따른다.
   켜려면 `FIREBASE_*` 네 값이 모두 필요하다. 서버용 서비스 계정 키는 여기에 넣지 않는다.
 - `PRIVACY_POLICY_URL`, `SUPPORT_CONTACT`는 공개 가능한 확정 값을 사용한다.
 

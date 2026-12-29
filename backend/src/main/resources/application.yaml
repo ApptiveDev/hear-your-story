@@ -55,6 +55,9 @@ management:
           include: readinessState,db
 
 app:
+  push:
+    enabled: ${PUSH_NOTIFICATION_ENABLED:false}
+    firebase-service-account-base64: ${FIREBASE_SERVICE_ACCOUNT_BASE64:}
   web-deletion:
     enabled: ${WEB_DELETION_ENABLED:false}
     rest-api-key: ${KAKAO_REST_API_KEY:}
