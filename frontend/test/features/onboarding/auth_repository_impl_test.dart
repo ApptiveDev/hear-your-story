@@ -35,6 +35,22 @@ void main() {
     );
   });
 
+  test('로그아웃하면 로그인 토큰을 지우기 전에 알림부터 끊는다', () async {
+    await tokenStorage.saveTokens(access: 'access', refresh: 'refresh');
+    String? tokenAtRelease;
+    repository = AuthRepositoryImpl(
+      dataSource: dataSource,
+      tokenStorage: tokenStorage,
+      userStorage: userStorage,
+      kakaoSignIn: kakao,
+      releasePush: () async => tokenAtRelease = await tokenStorage.read(),
+    );
+    await repository.logout();
+
+    expect(tokenAtRelease, 'access');
+    expect(await tokenStorage.read(), isNull);
+  });
+
   Future<void> prepareRegistration() async {
     dataSource.kakao = kakaoLoginJson(status: 'REGISTRATION_REQUIRED');
     await repository.loginWithKakao();

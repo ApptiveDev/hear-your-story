@@ -18,12 +18,16 @@ class AuthRepositoryImpl implements AuthRepository {
     required this._tokenStorage,
     required this._userStorage,
     required this._kakaoSignIn,
+    this._releasePush,
   });
 
   final AuthDataSource _dataSource;
   final TokenStorage _tokenStorage;
   final UserStorage _userStorage;
   final KakaoSignIn _kakaoSignIn;
+
+  /// 이 기기로 오는 알림을 끊는다. 로그인 토큰이 필요해서 지우기 전에 부른다.
+  final Future<void> Function()? _releasePush;
   String? _registrationToken;
 
   /// 앱을 켤 때 서버 응답을 기다리는 최대 시간. 넘으면 저장된 정보로 들어간다.
@@ -115,6 +119,7 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> logout() async {
     final refreshToken = await _tokenStorage.readRefresh();
     try {
+      await _releasePush?.call();
       if (refreshToken != null) {
         await _dataSource.logout(refreshToken: refreshToken);
       }

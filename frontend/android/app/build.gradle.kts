@@ -26,6 +26,16 @@ if (signingPropertiesFile.exists()) {
 val signingFields = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
 val hasReleaseSigning = signingFields.all { !signingProperties.getProperty(it).isNullOrBlank() }
 
+// google-services.json 대신 --dart-define 값으로 Firebase를 설정한다.
+// 왼쪽은 Firebase SDK가 읽는 문자열 리소스 이름이라 바꾸면 안 된다.
+val firebaseResources = mapOf(
+    "google_app_id" to "FIREBASE_APP_ID",
+    "gcm_defaultSenderId" to "FIREBASE_SENDER_ID",
+    "google_api_key" to "FIREBASE_API_KEY",
+    "project_id" to "FIREBASE_PROJECT_ID",
+)
+val hasFirebaseConfig = firebaseResources.values.all { !dartDefines[it].isNullOrBlank() }
+
 val validateReleaseConfiguration = tasks.register("validateReleaseConfiguration") {
     doLast {
         check(hasReleaseSigning) { "Release signing requires android/key.properties. See RELEASE.md." }
@@ -50,6 +60,9 @@ val validateReleaseConfiguration = tasks.register("validateReleaseConfiguration"
         check(!dartDefines["KAKAO_NATIVE_APP_KEY"].isNullOrBlank()) {
             "Release requires KAKAO_NATIVE_APP_KEY."
         }
+        check(dartDefines["PUSH_NOTIFICATION_API"] != "true" || hasFirebaseConfig) {
+            "PUSH_NOTIFICATION_API=true requires all FIREBASE_* values. See RELEASE.md."
+        }
         for (flag in listOf("STORIES_MONTH_API", "ACCOUNT_DELETION_API")) {
             check(dartDefines[flag] in listOf("true", "false")) {
                 "Release requires an explicit true/false value for $flag."
@@ -72,6 +85,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    buildFeatures {
+        resValues = true
+    }
+
     defaultConfig {
         applicationId = "com.apptive.life_record"
         minSdk = flutter.minSdkVersion
@@ -84,6 +101,11 @@ android {
         val kakaoKey = dartDefines["KAKAO_NATIVE_APP_KEY"].orEmpty()
         manifestPlaceholders["kakaoScheme"] =
             if (kakaoKey.isEmpty()) "liferecordnokakaokey" else "kakao$kakaoKey"
+        if (hasFirebaseConfig) {
+            for ((name, define) in firebaseResources) {
+                resValue("string", name, dartDefines.getValue(define))
+            }
+        }
     }
 
     signingConfigs {

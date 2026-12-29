@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/network/dio_provider.dart';
 import '../../../core/storage/token_storage.dart';
+import '../../notification/data/notification_providers.dart';
 import '../domain/app_user.dart';
 import '../domain/auth_repository.dart';
 import 'auth_data_source.dart';
@@ -33,5 +34,8 @@ final authRepositoryProvider = Provider<AuthRepository>(
     tokenStorage: ref.read(tokenStorageProvider),
     userStorage: ref.read(userStorageProvider),
     kakaoSignIn: ref.read(kakaoSignInProvider),
+    releasePush: AppConfig.pushNotificationApi
+        ? ref.read(pushRegistrarProvider).release
+        : null,
   ),
 );

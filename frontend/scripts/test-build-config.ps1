@@ -16,7 +16,12 @@ $cases = @(
     @{ Name = 'missing Kakao key'; Changes = @{ KAKAO_NATIVE_APP_KEY = $null }; Accept = $false },
     @{ Name = 'blank Kakao key'; Changes = @{ KAKAO_NATIVE_APP_KEY = '  ' }; Accept = $false },
     @{ Name = 'obsolete disabled auth flag'; Changes = @{ KAKAO_AUTH = 'false' }; Accept = $false },
-    @{ Name = 'obsolete enabled auth flag'; Changes = @{ KAKAO_AUTH = 'true' }; Accept = $false }
+    @{ Name = 'obsolete enabled auth flag'; Changes = @{ KAKAO_AUTH = 'true' }; Accept = $false },
+    @{ Name = 'push disabled'; Changes = @{ PUSH_NOTIFICATION_API = 'false' }; Accept = $true },
+    @{ Name = 'push without Firebase'; Changes = @{ PUSH_NOTIFICATION_API = 'true' }; Accept = $false },
+    @{ Name = 'push with Firebase'; Changes = @{
+        PUSH_NOTIFICATION_API = 'true'; FIREBASE_APP_ID = 'test'; FIREBASE_SENDER_ID = 'test'
+        FIREBASE_API_KEY = 'test'; FIREBASE_PROJECT_ID = 'test' }; Accept = $true }
 )
 try {
     foreach ($case in $cases) {

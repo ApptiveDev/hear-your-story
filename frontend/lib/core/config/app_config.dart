@@ -33,6 +33,13 @@ class AppConfig {
     defaultValue: useMock,
   );
 
+  // 푸시 알림(알림 설정 화면과 기기 토큰 등록). 대상 서버의 API와 Firebase 설정이
+  // 준비된 빌드에서만 켠다. Firebase 값은 android/app/build.gradle.kts가 읽는다.
+  static const pushNotificationApi = bool.fromEnvironment(
+    'PUSH_NOTIFICATION_API',
+    defaultValue: useMock,
+  );
+
   // 마이페이지에 보여주는 값. 주소·연락처가 정해지면 --dart-define으로 넣는다.
   static const privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
   static const supportContact = String.fromEnvironment('SUPPORT_CONTACT');

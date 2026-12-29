@@ -186,6 +186,12 @@ class _MyPageState extends ConsumerState<MyPage> {
                 ],
                 _MenuGroup(
                   children: [
+                    if (AppConfig.pushNotificationApi)
+                      _MenuRow(
+                        icon: AppIcons.bell,
+                        label: '알림 설정',
+                        onTap: () => context.push('/my/notifications'),
+                      ),
                     _MenuRow(
                       icon: AppIcons.addressBook,
                       label: '개인정보 처리방침',

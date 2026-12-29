@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- app_tokens.dart의 actionPrimary -->
+    <color name="notification">#CD7938</color>
+</resources>
