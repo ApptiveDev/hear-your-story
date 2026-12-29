@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -118,6 +120,40 @@ void main() {
     expect(tester.widget<SwitchListTile>(switchOf('상대방 답변 알림')).value, isTrue);
     expect(find.textContaining('저장하지 못했어요'), findsOneWidget);
   });
+
+  for (final fails in [false, true]) {
+    testWidgets('저장하는 동안 다른 설정을 막고 ${fails ? '실패' : '성공'}하면 다시 받는다', (
+      tester,
+    ) async {
+      final gate = repository.updateGate = Completer<void>();
+      if (fails) repository.updateError = ApiException();
+      await pump(tester);
+      await tester.tap(switchOf('상대방 답변 알림'));
+      await tester.pump();
+
+      for (final title in ['오늘의 질문 알림', '상대방 답변 알림']) {
+        expect(
+          tester.widget<SwitchListTile>(switchOf(title)).onChanged,
+          isNull,
+        );
+      }
+      await tester.tap(find.text('알림 시간'));
+      await tester.pump();
+      expect(find.text('취소'), findsNothing);
+
+      gate.complete();
+      repository.updateGate = null;
+      await tester.pumpAndSettle();
+      repository.updateError = null;
+      await tester.tap(switchOf('오늘의 질문 알림'));
+      await tester.pumpAndSettle();
+
+      expect(repository.updates, hasLength(2));
+      expect(repository.settings.questionReminderEnabled, isFalse);
+      // 앞선 저장이 성공했으면 그 값이 남고, 실패했으면 원래 값이다
+      expect(repository.settings.partnerAnswerEnabled, fails);
+    });
+  }
 
   testWidgets('불러오지 못하면 다시 시도할 수 있다', (tester) async {
     repository.fetchError = ApiException(statusCode: 400);

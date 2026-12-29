@@ -15,6 +15,9 @@ class FakeNotificationRepository implements NotificationRepository {
   NotificationSettings settings = defaultSettings;
   Object? fetchError;
   Object? updateError;
+
+  /// 넣어 두면 끝날 때까지 저장이 기다린다
+  Completer<void>? updateGate;
   Object? registerError;
   Object? removeError;
   final updates = <NotificationSettings>[];
@@ -31,6 +34,7 @@ class FakeNotificationRepository implements NotificationRepository {
     NotificationSettings settings,
   ) async {
     updates.add(settings);
+    await updateGate?.future;
     if (updateError != null) throw updateError!;
     return this.settings = settings;
   }
