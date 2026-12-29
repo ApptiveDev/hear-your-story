@@ -33,6 +33,8 @@ class _NotificationSettingsPageState
 
   /// 확인하기 전에는 null
   PushPermission? _permission;
+
+  /// 저장하는 동안 누른 변경이 버려지지 않게 모든 항목을 막는다
   bool _saving = false;
 
   @override
@@ -69,7 +71,7 @@ class _NotificationSettingsPageState
 
   Future<void> _save(NotificationSettings next) async {
     if (_saving) return;
-    _saving = true;
+    setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref
@@ -89,7 +91,7 @@ class _NotificationSettingsPageState
           ),
         );
     } finally {
-      _saving = false;
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -170,11 +172,14 @@ class _NotificationSettingsPageState
             title: '오늘의 질문 알림',
             on: '매일 정한 시간에 알려드려요. 이미 답한 날에는 보내지 않아요.',
             value: reminder,
-            onChanged: (value) =>
-                _save(settings.copyWith(questionReminderEnabled: value)),
+            onChanged: _saving
+                ? null
+                : (value) =>
+                      _save(settings.copyWith(questionReminderEnabled: value)),
           ),
           if (reminder)
             ListTile(
+              enabled: !_saving,
               contentPadding: _rowPadding,
               title: Text(
                 '알림 시간',
@@ -200,8 +205,10 @@ class _NotificationSettingsPageState
             title: '상대방 답변 알림',
             on: '상대방이 답하면 바로 알려드려요.',
             value: settings.partnerAnswerEnabled,
-            onChanged: (value) =>
-                _save(settings.copyWith(partnerAnswerEnabled: value)),
+            onChanged: _saving
+                ? null
+                : (value) =>
+                      _save(settings.copyWith(partnerAnswerEnabled: value)),
           ),
         ],
       ),
@@ -273,7 +280,9 @@ class _SwitchRow extends StatelessWidget {
   /// 켜져 있을 때의 설명
   final String on;
   final bool value;
-  final ValueChanged<bool> onChanged;
+
+  /// null이면 누를 수 없다
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
