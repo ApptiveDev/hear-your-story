@@ -57,10 +57,16 @@ Spring Boot는 `.env`를 자동으로 읽지 않는다. IntelliJ로 실행한다
 | `AUDIO_PROCESSING_MODE` | `mock`(기본) 또는 `openai` |
 | `PROCESSING_RECOVERY_*` | 중단된 STT/TTS 작업의 복구 활성화·지연·주기·배치 크기 |
 | `ACCOUNT_DELETION_*` | 저장 파일·카카오 연결 해제 작업의 최초 실행 지연·재시도 주기 |
+| `PUSH_NOTIFICATION_ENABLED` | Firebase 푸시 계획·발송 활성화, 기본 `false` |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | 같은 Firebase 프로젝트의 서버 서비스 계정 JSON을 Base64로 인코딩한 비밀값 |
 | `OPENAI_TRANSCRIPTION_MODEL`, `OPENAI_SUMMARY_MODEL` | STT·이야기 정리 모델 |
 | `OPENAI_TTS_MODEL`, `OPENAI_TTS_VOICE` | 자녀 답변 음성 합성 모델·목소리 |
 | `JPA_SHOW_SQL` | 로컬 SQL 출력 여부, 기본 `false` |
 | `JPA_DDL_AUTO` | 기본 `validate`; Flyway 적용 결과와 Entity 매핑이 같은지 검사 |
+
+푸시 알림은 V9(설정·토큰), V10(발송 대기열) Flyway migration을 사용한다.
+기존 사용자·답변을 지우거나 운영 DB에서 수동으로 테이블을 만들 필요가 없다.
+발송 설정과 활성화·QA 순서는 [푸시 알림 운영 안내](../docs/push-notification-operations.md)를 따른다.
 
 실제 `.env`, API key, 비밀번호는 커밋하지 않는다. 전체 형식은
 [`.env.example`](.env.example)을 복사해 사용한다.

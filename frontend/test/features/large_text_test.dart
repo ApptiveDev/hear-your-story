@@ -16,6 +16,9 @@ import 'package:life_record/core/widgets/step_layout.dart';
 import 'package:life_record/features/account/domain/legal_documents.dart';
 import 'package:life_record/features/account/presentation/legal_page.dart';
 import 'package:life_record/features/account/presentation/my_page.dart';
+import 'package:life_record/features/notification/data/notification_providers.dart';
+import 'package:life_record/features/notification/domain/push_messaging.dart';
+import 'package:life_record/features/notification/presentation/notification_settings_page.dart';
 import 'package:life_record/features/onboarding/data/auth_providers.dart';
 import 'package:life_record/features/onboarding/data/kakao_sign_in.dart';
 import 'package:life_record/features/onboarding/domain/app_user.dart';
@@ -32,6 +35,7 @@ import 'package:life_record/features/stories/presentation/story_detail_page.dart
 import 'package:life_record/features/today/data/today_providers.dart';
 import 'package:life_record/features/today/presentation/today_page.dart';
 
+import 'notification/fakes.dart';
 import 'onboarding/fake_auth_data_source.dart';
 import 'pairing/fake_pairing_data_source.dart';
 import 'parent_answer/fake_parent_answer_repository.dart';
@@ -271,6 +275,33 @@ void main() {
         // 글씨가 크면 화면 아래로 밀리지만 스크롤로 닿아야 한다
         await tester.scrollUntilVisible(find.text('탈퇴하기'), 200);
         expect(find.text('탈퇴하기'), findsOneWidget);
+      });
+
+      testWidgets('알림 설정과 시간 고르기', (tester) async {
+        _phoneWithTextScale(tester, scale);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              notificationRepositoryProvider.overrideWithValue(
+                FakeNotificationRepository(),
+              ),
+              pushMessagingProvider.overrideWithValue(
+                FakePushMessaging(current: PushPermission.denied),
+              ),
+            ],
+            child: const MaterialApp(home: NotificationSettingsPage()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('알림 켜기'), findsOneWidget);
+        // 글씨가 크면 화면 아래로 밀리지만 스크롤로 닿아야 한다
+        await tester.scrollUntilVisible(find.text('알림 시간'), 200);
+        await tester.ensureVisible(find.text('알림 시간'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('알림 시간'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('저장'));
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('개인정보 처리방침·이용약관', (tester) async {

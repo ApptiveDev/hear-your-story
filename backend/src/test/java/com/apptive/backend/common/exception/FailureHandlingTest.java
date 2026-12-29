@@ -92,6 +92,8 @@ class FailureHandlingTest {
 	void preservesContractAndMatchesResponseTraceToSafeLog(CapturedOutput output) throws Exception {
 		try (var sentry = mockStatic(SentryFailureReporter.class)) {
 			var mvc = MockMvcBuilders.standaloneSetup(new FailingController())
+			    .setMessageConverters(new MappingJackson2HttpMessageConverter(Jackson2ObjectMapperBuilder.json()
+			        .featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build()))
 			    .setControllerAdvice(new GlobalExceptionHandler(new ApiErrorFactory(Clock.systemUTC())))
 			    .addFilters(new TraceIdFilter()).build();
 			var result = mvc.perform(get("/test-storage")).andExpect(status().isBadGateway())
@@ -111,6 +113,8 @@ class FailureHandlingTest {
 	void unexpectedFailureKeepsSafeResponseAndReportsOnce(CapturedOutput output) throws Exception {
 		try (var sentry = mockStatic(SentryFailureReporter.class)) {
 			var mvc = MockMvcBuilders.standaloneSetup(new FailingController())
+			    .setMessageConverters(new MappingJackson2HttpMessageConverter(Jackson2ObjectMapperBuilder.json()
+			        .featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build()))
 			    .setControllerAdvice(new GlobalExceptionHandler(new ApiErrorFactory(Clock.systemUTC())))
 			    .addFilters(new TraceIdFilter()).build();
 			var result = mvc.perform(get("/test-unexpected")).andExpect(status().isInternalServerError())

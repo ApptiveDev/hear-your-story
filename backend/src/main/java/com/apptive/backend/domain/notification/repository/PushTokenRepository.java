@@ -14,9 +14,11 @@ public class PushTokenRepository {
 	private final JdbcTemplate jdbcTemplate;
 
 	public int updateOwner(String tokenHash, String userId, OffsetDateTime now) {
-		return jdbcTemplate.update("""
-		    update push_tokens set user_id = ?, registered_at = ? where token_hash = ?
-		    """, userId, now, tokenHash);
+		return jdbcTemplate.update(
+		    """
+		        update push_tokens set registered_at = case when user_id = ? then registered_at else ? end, user_id = ? where token_hash = ?
+		        """,
+		    userId, now, userId, tokenHash);
 	}
 
 	public void insert(String tokenHash, String token, String userId, OffsetDateTime now) {

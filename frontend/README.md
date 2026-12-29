@@ -107,8 +107,8 @@ lib/
 | `/stories` | 지난 이야기 | 정우영 |
 
 추가 경로: `/stories/calendar`(달력), `/stories/:storyId`(이야기 상세), `/my`(마이페이지),
-`/my/privacy`·`/my/terms`(문서), `/account-deleted`(탈퇴 완료).
-달력과 탈퇴 메뉴는 위 기능 플래그의 영향을 받습니다.
+`/my/notifications`(알림 설정), `/my/privacy`·`/my/terms`(문서), `/account-deleted`(탈퇴 완료).
+달력·탈퇴·알림 설정 메뉴는 위 기능 플래그의 영향을 받습니다.
 
 ### 카카오 로그인
 
@@ -134,6 +134,23 @@ flutter run --dart-define=USE_MOCK=false \
 
 실제 카카오 로그인에는 카카오 개발자 콘솔에서 Android 플랫폼(패키지명·키 해시) 등록과
 OpenID Connect 활성화가 필요합니다. 키 해시는 개발 PC의 debug 키마다 다릅니다.
+
+### 푸시 알림
+
+`features/notification`이 알림 설정 화면, 권한 요청, 기기 토큰 등록을 맡습니다.
+알림 권한은 가입을 마치면(기존 사용자는 앱을 켜면) 한 번 묻습니다. Mock에서는
+Firebase 없이 화면만 확인할 수 있고 실제 알림은 오지 않습니다.
+
+백엔드의 설정·토큰 API와 발송 대기열을 함께 구현했습니다. 실제 활성화는
+[푸시 알림 운영 안내](../docs/push-notification-operations.md)에 따라 Firebase 설정,
+담당자 확인과 실기기 QA를 마친 뒤 진행합니다.
+
+| 값 | 기본 | 설명 |
+|---|---|---|
+| `PUSH_NOTIFICATION_API` | `USE_MOCK` 값 | 알림 기능 전체. 서버 API 배포를 확인한 빌드에서만 켠다 |
+| `FIREBASE_APP_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID` | 없음 | Firebase 콘솔의 Android 앱 값. `google-services.json` 대신 쓴다 |
+| `MOCK_PUSH_PERMISSION` | `GRANTED` | Mock 알림 권한: `GRANTED`, `DENIED`(알림 설정에 켜기 안내가 뜬다) |
+| `MOCK_NOTIFICATION_ERROR` | 없음 | Mock 오류: `NETWORK`(조회·저장), `SAVE`(저장만) |
 
 전체 팀 구성은 루트 [`README.md`](../README.md#팀)를 참고합니다.
 
@@ -166,6 +183,7 @@ OpenID Connect 활성화가 필요합니다. 키 해시는 개발 PC의 debug �
 | `auth_recovery_draft.json` | 5.14 기존 카카오 계정 로그인 (`AUTHENTICATED`) |
 | `auth_kakao_challenge.json` | 5.14 로그인 일회용 확인값 발급 |
 | `auth_kakao_new.json` | 5.14 처음 로그인 (`REGISTRATION_REQUIRED`) |
+| `notification_settings.json` | 알림 설정 조회 (계약 확정 전 제안) |
 | `story_recording_deleted.json` | 5.12·5.13 삭제 상태 예시 (부모 녹음 삭제·자녀 탈퇴로 `availability=DELETED`인 답, `MOCK_STORIES=deleted`) |
 
 `today_deleted.json`은 삭제된 답변이 포함된 오늘 상태, `today_child_question.json`은 자녀용 질문·답변 화면 검증에 사용합니다.

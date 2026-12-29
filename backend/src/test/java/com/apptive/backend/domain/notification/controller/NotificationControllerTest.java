@@ -80,8 +80,10 @@ class NotificationControllerTest {
 		    .andExpect(jsonPath("$.questionReminderTime").value("20:00"))
 		    .andExpect(jsonPath("$.partnerAnswerEnabled").value(true));
 
-		mockMvc.perform(put(SETTINGS_PATH).header("Authorization", bearer(parent)).contentType(MediaType.APPLICATION_JSON)
-		    .content(SETTINGS)).andExpect(status().isOk()).andExpect(jsonPath("$.questionReminderEnabled").value(false))
+		mockMvc
+		    .perform(put(SETTINGS_PATH).header("Authorization", bearer(parent)).contentType(MediaType.APPLICATION_JSON)
+		        .content(SETTINGS))
+		    .andExpect(status().isOk()).andExpect(jsonPath("$.questionReminderEnabled").value(false))
 		    .andExpect(jsonPath("$.questionReminderTime").value("07:10"))
 		    .andExpect(jsonPath("$.partnerAnswerEnabled").value(false));
 
@@ -102,9 +104,10 @@ class NotificationControllerTest {
 		    SETTINGS.replace("07:10", "7:10"), """
 		        {"questionReminderEnabled":true,"questionReminderTime":"20:00"}
 		        """)) {
-			mockMvc.perform(put(SETTINGS_PATH).header("Authorization", bearer(parent))
-			    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest())
-			    .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+			mockMvc
+			    .perform(put(SETTINGS_PATH).header("Authorization", bearer(parent))
+			        .contentType(MediaType.APPLICATION_JSON).content(body))
+			    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
 		}
 
 		mockMvc.perform(get(SETTINGS_PATH).header("Authorization", bearer(parent))).andExpect(status().isOk())
@@ -149,10 +152,12 @@ class NotificationControllerTest {
 
 	@Test
 	void rejectsBlankTokensAndRequiresAuthenticationForAllEndpoints() throws Exception {
-		mockMvc.perform(put(TOKEN_PATH).header("Authorization", bearer(parent)).contentType(MediaType.APPLICATION_JSON)
-		    .content("""
-		        {"token":" "}
-		        """)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+		mockMvc
+		    .perform(put(TOKEN_PATH).header("Authorization", bearer(parent)).contentType(MediaType.APPLICATION_JSON)
+		        .content("""
+		            {"token":" "}
+		            """))
+		    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
 		mockMvc.perform(get(SETTINGS_PATH)).andExpect(status().isUnauthorized());
 		mockMvc.perform(put(SETTINGS_PATH).contentType(MediaType.APPLICATION_JSON).content(SETTINGS))
 		    .andExpect(status().isUnauthorized());

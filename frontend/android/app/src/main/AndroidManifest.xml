@@ -1,10 +1,25 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="들려줘요"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- 알림을 허용하고 토큰을 등록할 때까지 Firebase가 토큰을 미리 만들지 않게 한다 -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+        <!-- 앱이 뒤에 있거나 꺼져 있을 때 온 알림의 모양. 채널은 MainActivity가 만든다 -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="family_story" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

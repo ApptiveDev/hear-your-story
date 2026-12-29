@@ -43,6 +43,9 @@ abstract final class AppIcons {
   /// fi-rr-address-book: 개인정보 처리방침
   static const addressBook = IconData(0xf11b, fontFamily: _regular);
 
+  /// fi-rr-bell: 알림 설정
+  static const bell = IconData(0xf239, fontFamily: _regular);
+
   /// fi-rr-headset: 문의하기
   static const headset = IconData(0xf794, fontFamily: _regular);
 
