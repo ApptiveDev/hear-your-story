@@ -15,6 +15,7 @@ import com.apptive.backend.common.id.IdGenerator;
 import com.apptive.backend.domain.answer.entity.ChildAnswer;
 import com.apptive.backend.domain.answer.repository.ChildAnswerRepository;
 import com.apptive.backend.domain.auth.repository.RefreshTokenRepository;
+import com.apptive.backend.domain.notification.repository.PushTokenRepository;
 import com.apptive.backend.domain.pair.repository.FamilyPairRepository;
 import com.apptive.backend.domain.pair.repository.PairInvitationRepository;
 import com.apptive.backend.domain.recording.entity.Recording;
@@ -42,6 +43,7 @@ public class AccountDeletionService {
 	private final RecordingRepository recordingRepository;
 	private final ChildAnswerRepository childAnswerRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
+	private final PushTokenRepository pushTokenRepository;
 	private final AccountDeletionRequestRepository deletionRequestRepository;
 	private final AccountDeletionTaskRepository deletionTaskRepository;
 	private final AuthSubjectHasher authSubjectHasher;
@@ -71,6 +73,7 @@ public class AccountDeletionService {
 
 		pairInvitationRepository.deleteAllByChild_Id(user.getId());
 		refreshTokenRepository.deleteAllByUser_Id(user.getId());
+		pushTokenRepository.deleteAllByUserId(user.getId());
 		user.requestDeletion(now);
 
 		return new AccountDeletionResponse(request.getId(), request.getStatus().name(), request.getRequestedAt());

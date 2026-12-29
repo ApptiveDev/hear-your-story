@@ -48,6 +48,15 @@ public class User {
 	@Column(name = "account_status", length = 30, nullable = false)
 	private AccountStatus accountStatus = AccountStatus.ACTIVE;
 
+	@Column(name = "question_reminder_enabled", nullable = false)
+	private boolean questionReminderEnabled = true;
+
+	@Column(name = "question_reminder_time", length = 5, nullable = false)
+	private String questionReminderTime = "20:00";
+
+	@Column(name = "partner_answer_enabled", nullable = false)
+	private boolean partnerAnswerEnabled = true;
+
 	@Column(name = "deleted_at")
 	private OffsetDateTime deletedAt;
 
@@ -83,12 +92,20 @@ public class User {
 		this.name = normalizeName(name);
 	}
 
+	public void updateNotificationSettings(boolean questionReminderEnabled, String questionReminderTime,
+	    boolean partnerAnswerEnabled) {
+		this.questionReminderEnabled = questionReminderEnabled;
+		this.questionReminderTime = questionReminderTime;
+		this.partnerAnswerEnabled = partnerAnswerEnabled;
+	}
+
 	public void requestDeletion(OffsetDateTime now) {
 		this.name = "탈퇴한 사용자";
 		this.deviceId = null;
 		this.authProvider = null;
 		this.authSubject = null;
 		this.accountStatus = AccountStatus.DELETION_PENDING;
+		updateNotificationSettings(true, "20:00", true);
 		this.deletedAt = now;
 	}
 

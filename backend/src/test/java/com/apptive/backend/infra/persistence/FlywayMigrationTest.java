@@ -17,7 +17,7 @@ class FlywayMigrationTest {
 
 	private static final List<String> TABLES = List.of("APP_USERS", "FAMILY_PAIRS", "PAIR_INVITATIONS", "QUESTIONS",
 	    "ASSIGNMENTS", "CHILD_ANSWERS", "RECORDINGS", "REFRESH_TOKENS", "ACCOUNT_DELETION_REQUESTS",
-	    "ACCOUNT_DELETION_TASKS", "LOGIN_CHALLENGES");
+	    "ACCOUNT_DELETION_TASKS", "LOGIN_CHALLENGES", "PUSH_TOKENS");
 
 	@Autowired
 	private Flyway flyway;
@@ -27,7 +27,7 @@ class FlywayMigrationTest {
 
 	@Test
 	void appliesInitialSchemaAndPassesValidation() {
-		assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
+		assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
 		assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
 
 		List<String> migratedTables = jdbcTemplate.queryForList("""
@@ -36,7 +36,7 @@ class FlywayMigrationTest {
 		    where table_schema = 'PUBLIC'
 		      and table_name in ('APP_USERS', 'FAMILY_PAIRS', 'PAIR_INVITATIONS', 'QUESTIONS',
 		                          'ASSIGNMENTS', 'CHILD_ANSWERS', 'RECORDINGS', 'REFRESH_TOKENS',
-		                          'ACCOUNT_DELETION_REQUESTS', 'ACCOUNT_DELETION_TASKS', 'LOGIN_CHALLENGES')
+		                          'ACCOUNT_DELETION_REQUESTS', 'ACCOUNT_DELETION_TASKS', 'LOGIN_CHALLENGES', 'PUSH_TOKENS')
 		    """, String.class);
 		assertThat(migratedTables).containsExactlyInAnyOrderElementsOf(TABLES);
 

@@ -59,6 +59,49 @@ enum이지만 현재 화면에는 건너뛰기 동작을 노출하지 않는다.
 5. 카카오 ID token의 서명·발급자·앱 키·만료 및 서버 발급 일회용 nonce를 백엔드에서 검증한다. 카카오 토큰을
    우리 API의 인증 토큰으로 직접 사용하지 않는다.
 
+### 1.3 푸시 알림 설정·기기 토큰 — 개발 초안
+
+[API Issue #133](https://github.com/ApptiveDev/hear-your-story/issues/133)과
+[프론트 PR #134](https://github.com/ApptiveDev/hear-your-story/pull/134)의 제안을 기준으로
+백엔드 작업 브랜치에서 저장 API를 검토한다. 발송·실환경 QA와 담당자 합의 전에는
+확정 API로 취급하거나 앱의 `PUSH_NOTIFICATION_API`를 활성화하지 않는다.
+
+| 메서드·경로 (Base URL `/api/v1`) | 용도 | 성공 응답 |
+|---|---|---|
+| `GET /users/me/notification-settings` | 본인 알림 설정 조회 | 200 설정 JSON |
+| `PUT /users/me/notification-settings` | 본인 알림 설정 저장 | 200 설정 JSON |
+| `PUT /users/me/push-token` | 본인 기기 토큰 등록 | 204 |
+| `DELETE /users/me/push-token` | 본인 기기 토큰 해제 | 204 |
+
+모든 경로는 access token이 필요하다. 설정 요청·응답 예시와 기존·신규 사용자 기본값:
+
+```json
+{
+  "questionReminderEnabled": true,
+  "questionReminderTime": "20:00",
+  "partnerAnswerEnabled": true
+}
+```
+
+시간은 `Asia/Seoul`의 24시간제 `HH:mm`(10분 단위)이다.
+PUT에 세 필드가 모두 필요하며 유효하지 않은 값은 `400 VALIDATION_ERROR`다.
+
+기기 토큰 등록·해제 요청:
+
+```json
+{"token": "example-fcm-token"}
+```
+
+등록은 멱등하며 같은 토큰은 한 사용자에게만 연결한다. 계정 변경 시 현재 인증 사용자에게
+이전하고, 해제는 본인 토큰에만 적용하며 이미 없는 토큰도 204를 반환한다.
+등록·해제 요청의 토큰은 공백 없는 1~4096자 문자열로 제한하며 응답·URL·로그에 노출하지 않는다. 회원 탈퇴 요청 트랜잭션에서 본인의
+기기 토큰을 모두 삭제하고 알림 설정의 개인 선택값을 초기화한다.
+
+후속 발송 구현은 #133의 활성 계정·활성 Pair·제출/삭제 여부·발송 유형·메시지 규칙을
+검토해 진행한다. FCM 자격증명 구성, 발송 중복 방지 및 재시도 정책, 권한·토큰 갱신/해제,
+잠금 화면에서 개인정보 비노출, staging 실기기 QA 및 개인정보 처리방침 반영을 완료한 뒤
+기능을 켠다. 현재 작업 브랜치의 변경은 설정/토큰 저장 기반에 한정하며 푸시 발송 자체는 아니다.
+
 ## 2. 공통 규칙
 
 ### 2.1 ID와 시간
@@ -1158,6 +1201,7 @@ Content-Type은 `application/json`이다. Sentry Internal Integration의 Client 
 
 | 날짜 | 버전 | 변경 내용 |
 |---|---|---|
+| 2026-12-29 | 모바일 푸시 알림 초안 | #133/#134 저장 API 제안 및 백엔드 작업 범위 추가. 발송·담당자 확인·실기기 QA 전 |
 | 2026-12-13 | 운영 알림 수신기 추가 구현안 | #126: 독립 Sentry 서명 검증·안전한 Discord 메시지 변환·outbox·상태 경로 추가. 담당자 확인·실환경 연결 전 |
 | 2026-12-12 | 운영 readiness 추가 구현안 | #122: Actuator readiness에 요청 수신 상태·DB 검사 추가, 상태만 공개, 기존 모바일 계약 유지. 담당자 확인·Railway 적용 전 |
 | 2026-11-29 | v0.11 | #108/#109 가입 연령 확인 프론트·백엔드 연동 확정, #105/#107 웹 탈퇴 HTML 구현 계약·기본 비활성화 및 활성화 전 QA 구분 |
