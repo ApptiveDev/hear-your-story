@@ -2,7 +2,6 @@ package com.apptive.backend.domain.notification.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -38,14 +37,15 @@ class PushClaimConcurrencyTest {
 
 	@Test
 	void twoWorkersCannotClaimTheSameDeviceDelivery() throws Exception {
-		var now = OffsetDateTime.now();
+		// timestamp(6)에 정확히 표현되는 고정 시각으로 저장/조회 경계의 반올림을 피한다.
+		var now = OffsetDateTime.parse("2026-12-29T11:00:00.123456Z");
 		var parent = users.save(new User("usr_push_claim_parent", "부모", Role.PARENT, "claim-parent", now));
 		var child = users.save(new User("usr_push_claim_child", "자녀", Role.CHILD, "claim-child", now));
 		var pair = pairs.save(new FamilyPair("pair_push_claim", parent, child, now));
 		var executor = Executors.newFixedThreadPool(2);
 		try {
 			tokens.registerToken(new AuthenticatedUser(parent.getId(), parent.getRole()), "test-claim-token");
-			outbox.enqueue(parent.getId(), pair.getId(), null, LocalDate.now(), PushKind.QUESTION_REMINDER,
+			outbox.enqueue(parent.getId(), pair.getId(), null, now.toLocalDate(), PushKind.QUESTION_REMINDER,
 			    "claim-race", now);
 			String id = outbox.due(now).get(0);
 			var ready = new CountDownLatch(2);
