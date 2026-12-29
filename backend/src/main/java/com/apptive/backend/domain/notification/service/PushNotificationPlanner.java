@@ -15,6 +15,7 @@ import com.apptive.backend.domain.assignment.entity.Assignment;
 import com.apptive.backend.domain.assignment.repository.AssignmentRepository;
 import com.apptive.backend.domain.notification.repository.PushOutboxRepository;
 import com.apptive.backend.domain.pair.repository.FamilyPairRepository;
+import com.apptive.backend.domain.question.QuestionSelector;
 import com.apptive.backend.domain.recording.repository.RecordingRepository;
 import com.apptive.backend.domain.user.entity.Role;
 import com.apptive.backend.domain.user.entity.User;
@@ -33,6 +34,7 @@ public class PushNotificationPlanner {
 	private final RecordingRepository recordings;
 	private final ChildAnswerRepository answers;
 	private final PartnerAnswerNotificationPolicy partnerAnswerPolicy;
+	private final QuestionSelector questionSelector;
 	private final Clock clock;
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void firstAnswer(Assignment assignment, Role author) {
@@ -68,6 +70,8 @@ public class PushNotificationPlanner {
 		if (pair == null || !pair.hasActiveMembers())
 			return;
 		var assignment = assignments.findByFamilyPair_IdAndAssignedDate(pair.getId(), date).orElse(null);
+		if (assignment == null && questionSelector.findAvailable(pair, date).isEmpty())
+			return;
 		if (assignment != null && submitted(assignment.getId(), user.getRole()))
 			return;
 		outbox.enqueue(userId, pair.getId(), null, date, PushKind.QUESTION_REMINDER, "reminder:" + userId + ":" + date,

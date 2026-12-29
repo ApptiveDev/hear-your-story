@@ -8,6 +8,7 @@ import com.apptive.backend.domain.answer.repository.ChildAnswerRepository;
 import com.apptive.backend.domain.assignment.repository.AssignmentRepository;
 import com.apptive.backend.domain.notification.repository.PushOutboxRepository.Delivery;
 import com.apptive.backend.domain.pair.repository.FamilyPairRepository;
+import com.apptive.backend.domain.question.QuestionSelector;
 import com.apptive.backend.domain.recording.repository.RecordingRepository;
 import com.apptive.backend.domain.user.repository.UserRepository;
 
@@ -22,6 +23,7 @@ public class PushEligibilityService {
 	private final ChildAnswerRepository answers;
 	private final PushNotificationPlanner planner;
 	private final PartnerAnswerNotificationPolicy partnerAnswerPolicy;
+	private final QuestionSelector questionSelector;
 	@Transactional(readOnly = true)
 	public PushKind resolve(Delivery delivery) {
 		if (!delivery.date.equals(planner.today()))
@@ -36,6 +38,8 @@ public class PushEligibilityService {
 			if (!user.canReceiveQuestionReminderAt(LocalTime.parse(planner.time())))
 				return null;
 			var assignment = assignments.findByFamilyPair_IdAndAssignedDate(pair.getId(), delivery.date).orElse(null);
+			if (assignment == null && questionSelector.findAvailable(pair, delivery.date).isEmpty())
+				return null;
 			return assignment != null && planner.submitted(assignment.getId(), user.getRole())
 			    ? null
 			    : PushKind.QUESTION_REMINDER;

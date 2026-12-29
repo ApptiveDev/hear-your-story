@@ -62,4 +62,13 @@ class QuestionSelectorTest {
 		assertThat(new QuestionSelector(repository, false).select(pair, today)).isSameAs(question);
 		verify(repository, never()).findByDayNumberAndActiveTrue(anyInt());
 	}
+
+	@Test
+	void availabilityLookupRepresentsMissingQuestionsWithoutBusinessFailure() {
+		when(repository.findByScheduledDateAndActiveTrue(any())).thenReturn(Optional.empty());
+		when(repository.findByDayNumberAndActiveTrue(anyInt())).thenReturn(Optional.empty());
+		assertThat(new QuestionSelector(repository, false).findAvailable(pair, LocalDate.of(2026, 11, 30))).isEmpty();
+		assertThat(new QuestionSelector(repository, true).findAvailable(pair, LocalDate.of(2026, 11, 30))).isEmpty();
+		assertThat(new QuestionSelector(repository, true).findAvailable(pair, LocalDate.of(2026, 11, 28))).isEmpty();
+	}
 }

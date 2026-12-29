@@ -2,6 +2,7 @@ package com.apptive.backend.domain.question;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -25,16 +26,19 @@ public class QuestionSelector {
 	}
 
 	public Question select(FamilyPair pair, LocalDate today) {
+		return findAvailable(pair, today)
+		    .orElseThrow(() -> new BusinessException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND));
+	}
+
+	public Optional<Question> findAvailable(FamilyPair pair, LocalDate today) {
 		if (!sequenceEnabled) {
-			return questionRepository.findByScheduledDateAndActiveTrue(today)
-			    .orElseThrow(() -> new BusinessException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND));
+			return questionRepository.findByScheduledDateAndActiveTrue(today);
 		}
 		LocalDate pairedDate = pair.getPairedAt().atZoneSameInstant(TimeConfig.SERVICE_ZONE_ID).toLocalDate();
 		long dayNumber = ChronoUnit.DAYS.between(pairedDate, today) + 1;
 		if (dayNumber < 1 || dayNumber > Integer.MAX_VALUE) {
-			throw new BusinessException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND);
+			return Optional.empty();
 		}
-		return questionRepository.findByDayNumberAndActiveTrue((int) dayNumber)
-		    .orElseThrow(() -> new BusinessException(ErrorCode.TODAY_ASSIGNMENT_NOT_FOUND));
+		return questionRepository.findByDayNumberAndActiveTrue((int) dayNumber);
 	}
 }

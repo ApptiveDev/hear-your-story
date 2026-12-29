@@ -1,5 +1,6 @@
 package com.apptive.backend.domain.notification.service;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,10 +19,24 @@ public class PushNotificationScheduler {
 	private final PushNotificationPlanner planner;
 	private final PushDeliveryService delivery;
 	private final Clock clock;
+	private LocalDate candidateDate;
+	private String afterUserId = "";
 	@Scheduled(scheduler = "pushTaskScheduler", initialDelayString = "${app.push.initial-delay:10s}", fixedDelayString = "${app.push.fixed-delay:30s}")
 	public void tick() {
 		try {
-			for (String userId : outbox.reminderCandidates(planner.today(), planner.time())) {
+			LocalDate today = planner.today();
+			if (!today.equals(candidateDate)) {
+				candidateDate = today;
+				afterUserId = "";
+			}
+			var candidates = outbox.reminderCandidates(today, planner.time(), afterUserId);
+			if (candidates.isEmpty() && !afterUserId.isEmpty()) {
+				afterUserId = "";
+				candidates = outbox.reminderCandidates(today, planner.time(), afterUserId);
+			}
+			for (String userId : candidates) {
+				// 질문이 없는 사용자는 다음 순회에서 재확인하고 뒤쪽 후보도 계속 처리한다.
+				afterUserId = userId;
 				try {
 					planner.reminder(userId);
 				} catch (RuntimeException exception) {

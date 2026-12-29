@@ -66,6 +66,9 @@ public class PushOutboxRepository {
 			    now);
 	}
 	public List<String> reminderCandidates(LocalDate date, String time) {
+		return reminderCandidates(date, time, "");
+	}
+	public List<String> reminderCandidates(LocalDate date, String time, String afterUserId) {
 		return jdbc.queryForList(
 		    """
 		        select u.id from app_users u
@@ -73,6 +76,7 @@ public class PushOutboxRepository {
 		        join app_users parent on parent.id = p.parent_id and parent.account_status = 'ACTIVE'
 		        join app_users child on child.id = p.child_id and child.account_status = 'ACTIVE'
 		        where u.account_status = 'ACTIVE' and u.question_reminder_enabled = true and u.question_reminder_time <= ?
+		        and u.id > ?
 		        and exists(select 1 from push_tokens t where t.user_id = u.id)
 		        and not exists(select 1 from push_events e where e.user_id = u.id and e.service_date = ? and e.kind = 'QUESTION_REMINDER')
 		        and not exists(select 1 from assignments a where a.pair_id = p.id and a.assigned_date = ?
@@ -80,7 +84,7 @@ public class PushOutboxRepository {
 		              or (u.role = 'CHILD' and exists(select 1 from child_answers ca where ca.assignment_id = a.id))))
 		        order by u.id limit 200
 		        """,
-		    String.class, time, date, date);
+		    String.class, time, afterUserId, date, date);
 	}
 	public void recoverExpired(OffsetDateTime now) {
 		jdbc.update(

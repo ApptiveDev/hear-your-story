@@ -135,9 +135,44 @@ class PushNotificationIntegrationTest {
 	void canRemindWithoutOpeningAppOrCreatingTodaysAssignment() {
 		assignments.delete(assignment);
 		assignments.flush();
+		assignment.getQuestion().updateFromSeed(planner.today(), "예시 질문", "DAILY", null, true);
+		questions.flush();
 		planner.reminder(parent.getId());
 		sendDue();
 		verify(gateway).send(eq("test-parent-token"), eq(PushKind.QUESTION_REMINDER), anyString(), anyLong());
+		assertThat(assignments.findByFamilyPair_IdAndAssignedDate(pair.getId(), planner.today())).isEmpty();
+	}
+	@Test
+	void missingCalendarQuestionDoesNotCreateReminder() {
+		assignments.delete(assignment);
+		assignments.flush();
+		planner.reminder(parent.getId());
+		assertThat(count("push_events")).isZero();
+		sendDue();
+		verifyNoInteractions(gateway);
+	}
+	@Test
+	void inactiveCalendarQuestionDoesNotCreateReminder() {
+		assignments.delete(assignment);
+		assignments.flush();
+		assignment.getQuestion().updateFromSeed(planner.today(), "예시 질문", "DAILY", null, false);
+		questions.flush();
+		planner.reminder(parent.getId());
+		assertThat(count("push_events")).isZero();
+	}
+	@Test
+	void queuedReminderIsSkippedIfUnassignedQuestionBecomesUnavailable() {
+		assignments.delete(assignment);
+		assignments.flush();
+		assignment.getQuestion().updateFromSeed(planner.today(), "예시 질문", "DAILY", null, true);
+		questions.flush();
+		planner.reminder(parent.getId());
+		assertThat(count("push_events")).isEqualTo(1);
+		assignment.getQuestion().updateFromSeed(planner.today(), "예시 질문", "DAILY", null, false);
+		questions.flush();
+		sendDue();
+		verifyNoInteractions(gateway);
+		assertThat(status()).isEqualTo("SKIPPED");
 	}
 	@Test
 	void firstChildSubmissionQueuesOnceButEditingDoesNot() {
